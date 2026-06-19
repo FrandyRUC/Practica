@@ -93,11 +93,16 @@ def _run_processing(slug):
     with _processing_lock:
         _processing_status[slug] = {"running": True, "message": "Transcribing with Whisper..."}
 
+    def on_progress(msg):
+        with _processing_lock:
+            _processing_status[slug] = {"running": True, "message": msg}
+
     try:
         srt_path = run_whisper(
             mp4, movie_dir,
             model=app.config["WHISPER_MODEL"],
             language=app.config["WHISPER_LANGUAGE"],
+            progress_callback=on_progress,
         )
     except TranscriptionError as e:
         with _processing_lock:

@@ -33,7 +33,7 @@
         {% if movie.state == 'ready' %}
           <span class="badge badge-ready">{{ movie.segments }} segments</span>
         {% elif movie.state == 'processing' %}
-          <span class="badge badge-processing">Processing...</span>
+          <span class="badge badge-processing status-text">{{ movie.progress_msg or 'Processing...' }}</span>
         {% elif movie.state == 'error' %}
           <span class="badge badge-error">Error</span>
         {% else %}
@@ -162,8 +162,41 @@ function reprocess(slug) {
   fetch("/api/movies/" + slug + "/process", { method: "POST" })
     .then(r => r.json())
     .then(() => {
-      window.location.reload();
+      pollCardStatus(slug);
     });
+}
+
+function pollCardStatus(slug) {
+  const card = document.querySelector('.movie-card[data-slug="' + slug + '"]');
+  if (!card) return;
+  const badge = card.querySelector(".badge");
+  const actions = card.querySelector(".movie-actions");
+  if (badge) {
+    badge.className = "badge badge-processing status-text";
+    badge.textContent = "Processing...";
+  }
+  if (actions) {
+    actions.innerHTML = '<button class="btn btn-secondary" disabled>Processing...</button>' +
+      '<button class="btn btn-danger btn-small" onclick="deleteVideo(\'' + slug + '\')">Delete</button>';
+  }
+
+  const interval = setInterval(() => {
+    fetch("/api/movies/" + slug + "/status")
+      .then(r => r.json())
+      .then(data => {
+        if (data.state === "ready") {
+          clearInterval(interval);
+          window.location.reload();
+        } else if (data.state === "error") {
+          clearInterval(interval);
+          if (badge) { badge.className = "badge badge-error"; badge.textContent = "Error"; }
+          setTimeout(() => window.location.reload(), 2000);
+        } else if (data.state === "processing" && badge) {
+          badge.textContent = data.message || "Processing...";
+        }
+      })
+      .catch(() => {});
+  }, 2000);
 }
 
 function deleteVideo(slug) {
@@ -178,11 +211,11 @@ function formatSize(bytes) {
   return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
 }
 
-// Auto-poll for any processing movies
+// Auto-poll for any processing movies on page load
 document.querySelectorAll(".badge-processing").forEach(badge => {
   const card = badge.closest(".movie-card");
   const slug = card.dataset.slug;
-  pollStatus(slug);
+  pollCardStatus(slug);
 });
 </script>
 </body>

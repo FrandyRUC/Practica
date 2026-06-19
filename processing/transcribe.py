@@ -1,4 +1,4 @@
-import subprocess
+import json
 from pathlib import Path
 
 
@@ -6,7 +6,7 @@ class TranscriptionError(Exception):
     pass
 
 
-def run_whisper(video_path, output_dir, model="base", language="en"):
+def run_whisper(video_path, output_dir, model="base", language="en", progress_callback=None):
     video_path = Path(video_path)
     output_dir = Path(output_dir)
     srt_path = output_dir / (video_path.stem + ".srt")
@@ -14,22 +14,65 @@ def run_whisper(video_path, output_dir, model="base", language="en"):
     if srt_path.exists():
         return srt_path
 
-    cmd = [
-        "whisper", str(video_path),
-        "--model", model,
-        "--language", language,
-        "--output_format", "srt",
-        "--output_dir", str(output_dir),
-    ]
     try:
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
-    except FileNotFoundError:
+        from faster_whisper import WhisperModel
+    except ImportError:
         raise TranscriptionError(
-            "'whisper' command not found. Install: pip install openai-whisper"
-        )
-    except subprocess.CalledProcessError as e:
-        raise TranscriptionError(
-            f"Whisper failed (exit {e.returncode}): {e.stderr}"
+            "faster-whisper not installed. Run: pip install faster-whisper"
         )
 
+    if progress_callback:
+        progress_callback("Loading model...")
+
+    whisper_model = WhisperModel(model, device="cpu", compute_type="int8")
+
+    if progress_callback:
+        progress_callback("Transcribing... 0%")
+
+    segments_iter, info = whisper_model.transcribe(
+        str(video_path), language=language, vad_filter=True,
+    )
+
+    duration = info.duration or 1
+    srt_entries = []
+    idx = 0
+
+    for seg in segments_iter:
+        idx += 1
+        srt_entries.append({
+            "id": idx,
+            "start": seg.start,
+            "end": seg.end,
+            "text": seg.text.strip(),
+        })
+        if progress_callback:
+            pct = min(99, int(seg.end / duration * 100))
+            progress_callback(f"Transcribing... {pct}%  ({_fmt_ts(seg.end)} / {_fmt_ts(duration)})")
+
+    # Write SRT file
+    with open(srt_path, "w", encoding="utf-8") as f:
+        for entry in srt_entries:
+            f.write(f"{entry['id']}\n")
+            f.write(f"{_srt_ts(entry['start'])} --> {_srt_ts(entry['end'])}\n")
+            f.write(f"{entry['text']}\n\n")
+
+    if progress_callback:
+        progress_callback(f"Transcription done! {len(srt_entries)} subtitle entries.")
+
     return srt_path
+
+
+def _fmt_ts(seconds):
+    m, s = divmod(int(seconds), 60)
+    h, m = divmod(m, 60)
+    if h > 0:
+        return f"{h}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
+def _srt_ts(seconds):
+    h = int(seconds // 3600)
+    m = int((seconds % 3600) // 60)
+    s = int(seconds % 60)
+    ms = int((seconds % 1) * 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
