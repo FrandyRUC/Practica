@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Practica - English Listening Practice</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="app">
+  <h1>Practica</h1>
+  <p class="subtitle">Upload English videos, practice listening sentence by sentence</p>
+
+  <div class="upload-zone" id="uploadZone">
+    <div class="upload-icon">&#127909;</div>
+    <p>Drag & drop video here, or click to select</p>
+    <p class="upload-hint">Supports MP4, MKV, AVI, MOV, WebM</p>
+    <input type="file" id="fileInput" accept="video/*" hidden>
+  </div>
+
+  <div class="upload-progress" id="uploadProgress" style="display:none">
+    <div class="upload-bar">
+      <div class="upload-fill" id="uploadFill"></div>
+    </div>
+    <span id="uploadText">Uploading...</span>
+  </div>
+
+  <div class="movie-list" id="movieList">
+    {% for movie in movies %}
+    <div class="movie-card" data-slug="{{ movie.slug }}">
+      <div class="movie-info">
+        <h3>{{ movie.title }}</h3>
+        {% if movie.state == 'ready' %}
+          <span class="badge badge-ready">{{ movie.segments }} segments</span>
+        {% elif movie.state == 'processing' %}
+          <span class="badge badge-processing">Processing...</span>
+        {% elif movie.state == 'error' %}
+          <span class="badge badge-error">Error</span>
+        {% else %}
+          <span class="badge badge-uploaded">Uploaded</span>
+        {% endif %}
+      </div>
+      <div class="movie-actions">
+        {% if movie.state == 'ready' %}
+          <a href="/movie/{{ movie.slug }}" class="btn btn-success">Practice</a>
+        {% elif movie.state == 'processing' %}
+          <button class="btn btn-secondary" disabled>Processing...</button>
+        {% elif movie.state == 'error' %}
+          <button class="btn btn-warning" onclick="reprocess('{{ movie.slug }}')">Retry</button>
+        {% else %}
+          <button class="btn btn-primary" onclick="reprocess('{{ movie.slug }}')">Process</button>
+        {% endif %}
+        <button class="btn btn-danger btn-small" onclick="deleteVideo('{{ movie.slug }}')">Delete</button>
+      </div>
+      {% if movie.error %}
+      <div class="movie-error">{{ movie.error }}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if not movies %}
+  <div class="empty-state">
+    <p>No videos yet. Upload one to get started!</p>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+const uploadZone = document.getElementById("uploadZone");
+const fileInput = document.getElementById("fileInput");
+const uploadProgress = document.getElementById("uploadProgress");
+
+uploadZone.addEventListener("click", () => fileInput.click());
+
+uploadZone.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  uploadZone.classList.add("drag-over");
+});
+
+uploadZone.addEventListener("dragleave", () => {
+  uploadZone.classList.remove("drag-over");
+});
+
+uploadZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove("drag-over");
+  const file = e.dataTransfer.files[0];
+  if (file) uploadFile(file);
+});
+
+fileInput.addEventListener("change", () => {
+  if (fileInput.files[0]) uploadFile(fileInput.files[0]);
+});
+
+function uploadFile(file) {
+  const formData = new FormData();
+  formData.append("video", file);
+
+  uploadProgress.style.display = "block";
+  uploadZone.style.display = "none";
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/upload");
+
+  xhr.upload.addEventListener("progress", (e) => {
+    if (e.lengthComputable) {
+      const pct = Math.round(e.loaded / e.total * 100);
+      document.getElementById("uploadFill").style.width = pct + "%";
+      document.getElementById("uploadText").textContent =
+        "Uploading... " + pct + "% (" + formatSize(e.loaded) + " / " + formatSize(e.total) + ")";
+    }
+  });
+
+  xhr.addEventListener("load", () => {
+    if (xhr.status === 200) {
+      const data = JSON.parse(xhr.responseText);
+      document.getElementById("uploadText").textContent = "Upload complete! Processing video...";
+      pollStatus(data.slug);
+    } else {
+      const err = JSON.parse(xhr.responseText);
+      document.getElementById("uploadText").textContent = "Error: " + (err.error || "Upload failed");
+      setTimeout(() => {
+        uploadProgress.style.display = "none";
+        uploadZone.style.display = "flex";
+      }, 3000);
+    }
+  });
+
+  xhr.addEventListener("error", () => {
+    document.getElementById("uploadText").textContent = "Upload failed. Please try again.";
+    setTimeout(() => {
+      uploadProgress.style.display = "none";
+      uploadZone.style.display = "flex";
+    }, 3000);
+  });
+
+  xhr.send(formData);
+}
+
+function pollStatus(slug) {
+  const interval = setInterval(() => {
+    fetch("/api/movies/" + slug + "/status")
+      .then(r => r.json())
+      .then(data => {
+        if (data.state === "ready") {
+          clearInterval(interval);
+          window.location.reload();
+        } else if (data.state === "error") {
+          clearInterval(interval);
+          document.getElementById("uploadText").textContent = "Error: " + data.error;
+          setTimeout(() => window.location.reload(), 3000);
+        } else if (data.state === "processing") {
+          document.getElementById("uploadText").textContent = data.message || "Processing...";
+        }
+      })
+      .catch(() => {});
+  }, 2000);
+}
+
+function reprocess(slug) {
+  fetch("/api/movies/" + slug + "/process", { method: "POST" })
+    .then(r => r.json())
+    .then(() => {
+      window.location.reload();
+    });
+}
+
+function deleteVideo(slug) {
+  if (!confirm("Delete this video and all progress?")) return;
+  fetch("/api/movies/" + slug, { method: "DELETE" })
+    .then(() => window.location.reload());
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+  if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+}
+
+// Auto-poll for any processing movies
+document.querySelectorAll(".badge-processing").forEach(badge => {
+  const card = badge.closest(".movie-card");
+  const slug = card.dataset.slug;
+  pollStatus(slug);
+});
+</script>
+</body>
+</html>

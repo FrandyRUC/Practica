@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ title }} - Listening Practice</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="app">
+  <div class="player-header">
+    <a href="/" class="back-link">&larr; Back</a>
+    <h1>{{ title }}</h1>
+  </div>
+
+  <div class="stats-bar">
+    <div>Total: <span id="totalCount">0</span></div>
+    <div>Done: <span id="doneCount">0</span></div>
+    <div>Review: <span id="reviewCount">0</span></div>
+    <div>Attempts: <span id="attemptCount">0</span></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="all">
+      All <span class="badge" id="allBadge">0</span>
+    </button>
+    <button class="tab" data-tab="review">
+      Review <span class="badge" id="reviewBadge">0</span>
+    </button>
+    <button class="tab" data-tab="done">
+      Completed <span class="badge" id="doneBadge">0</span>
+    </button>
+  </div>
+
+  <div class="video-container">
+    <video id="player" preload="auto">
+      <source src="/media/{{ slug }}/{{ mp4_filename }}" type="video/mp4">
+    </video>
+  </div>
+
+  <div class="segment-info">
+    <div class="segment-header">
+      <span id="segmentLabel">Segment 1 / {{ total }}</span>
+      <span id="segmentTime">00:00 - 00:15</span>
+      <div>
+        <button class="btn btn-small btn-secondary" onclick="toggleLoop()">
+          Loop <span class="loop-indicator off" id="loopBadge"></span>
+        </button>
+        <button class="btn btn-small btn-secondary" onclick="toggleText()">
+          Show/Hide
+        </button>
+      </div>
+    </div>
+    <div class="segment-text blurred" id="segmentText" onclick="toggleText()">
+      Loading...
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="main-actions">
+      <button class="btn btn-primary" onclick="replayFromStart()">Replay</button>
+      <button class="btn btn-success" onclick="markDone()">Got it &#10003;</button>
+      <button class="btn btn-warning" onclick="markReview()">Review &#10007;</button>
+      <button class="btn btn-secondary" onclick="playNext()">Skip &rarr;</button>
+    </div>
+    <div class="speed-controls">
+      <button class="speed-btn" onclick="setSpeed(0.5)">0.5x</button>
+      <button class="speed-btn" onclick="setSpeed(0.75)">0.75x</button>
+      <button class="speed-btn active" onclick="setSpeed(1)">1x</button>
+      <button class="speed-btn" onclick="setSpeed(1.25)">1.25x</button>
+    </div>
+  </div>
+
+  <div class="progress-container">
+    <div class="progress-bar" onclick="seekProgress(event)">
+      <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+    </div>
+    <div class="progress-label">
+      <span id="progressText">0 / {{ total }} completed</span>
+      <span id="progressPct">0%</span>
+    </div>
+  </div>
+
+  <div class="segment-list" id="segmentList"></div>
+
+  <div class="keyboard-hints">
+    <kbd>Space</kbd> Pause/Play &nbsp;
+    <kbd>P</kbd> Replay &nbsp;
+    <kbd>Enter</kbd> Got it &nbsp;
+    <kbd>R</kbd> Review &nbsp;
+    <kbd>&rarr;</kbd> Skip &nbsp;
+    <kbd>&larr;</kbd> Prev &nbsp;
+    <kbd>T</kbd> Toggle text &nbsp;
+    <kbd>L</kbd> Loop &nbsp;
+    <kbd>1-4</kbd> Speed
+  </div>
+</div>
+
+<script>
+  const APP_CONFIG = {
+    slug: {{ slug | tojson }},
+    segments: {{ segments | tojson }},
+    apiBaseUrl: "/api/movies/{{ slug }}",
+  };
+</script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
