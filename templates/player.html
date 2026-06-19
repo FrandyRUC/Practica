@@ -36,6 +36,8 @@
     <video id="player" preload="auto">
       <source src="/media/{{ slug }}/{{ mp4_filename }}" type="video/mp4">
     </video>
+    <div class="subtitle-blur active" id="subtitleBlur"></div>
+    <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen">&#x26F6;</button>
   </div>
 
   <div class="segment-info">
@@ -43,6 +45,9 @@
       <span id="segmentLabel">Segment 1 / {{ total }}</span>
       <span id="segmentTime">00:00 - 00:15</span>
       <div>
+        <button class="btn btn-small btn-secondary" onclick="toggleSubtitleBlur()">
+          Blur Sub <span class="loop-indicator on" id="blurBadge">ON</span>
+        </button>
         <button class="btn btn-small btn-secondary" onclick="toggleLoop()">
           Loop <span class="loop-indicator off" id="loopBadge"></span>
         </button>
@@ -91,6 +96,8 @@
     <kbd>&rarr;</kbd> Skip &nbsp;
     <kbd>&larr;</kbd> Prev &nbsp;
     <kbd>T</kbd> Toggle text &nbsp;
+    <kbd>F</kbd> Fullscreen &nbsp;
+    <kbd>B</kbd> Blur sub &nbsp;
     <kbd>L</kbd> Loop &nbsp;
     <kbd>1-4</kbd> Speed
   </div>

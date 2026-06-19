@@ -156,6 +156,53 @@ function toggleText() {
     "segment-text" + (textVisible ? "" : " blurred");
 }
 
+function toggleFullscreen() {
+  const container = document.querySelector(".video-container");
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else {
+    container.requestFullscreen();
+  }
+}
+
+function toggleSubtitleBlur() {
+  const el = document.getElementById("subtitleBlur");
+  const badge = document.getElementById("blurBadge");
+  el.classList.toggle("active");
+  const on = el.classList.contains("active");
+  badge.className = "loop-indicator " + (on ? "on" : "off");
+  badge.textContent = on ? "ON" : "";
+}
+
+// Adjust blur overlay position for fullscreen (video letterboxing)
+function updateBlurPosition() {
+  const blurEl = document.getElementById("subtitleBlur");
+  if (!document.fullscreenElement) {
+    blurEl.style.left = "0";
+    blurEl.style.right = "0";
+    blurEl.style.bottom = "0";
+    blurEl.style.height = "18%";
+    return;
+  }
+  const vw = player.videoWidth;
+  const vh = player.videoHeight;
+  if (!vw || !vh) return;
+  const container = document.querySelector(".video-container");
+  const cw = container.clientWidth;
+  const ch = container.clientHeight;
+  const scale = Math.min(cw / vw, ch / vh);
+  const renderW = vw * scale;
+  const renderH = vh * scale;
+  const offsetX = (cw - renderW) / 2;
+  const offsetY = (ch - renderH) / 2;
+  blurEl.style.left = offsetX + "px";
+  blurEl.style.right = offsetX + "px";
+  blurEl.style.bottom = offsetY + "px";
+  blurEl.style.height = (renderH * 0.18) + "px";
+}
+
+document.addEventListener("fullscreenchange", updateBlurPosition);
+
 function toggleLoop() {
   loopMode = !loopMode;
   const badge = document.getElementById("loopBadge");
@@ -227,6 +274,8 @@ document.addEventListener("keydown", (e) => {
     case "ArrowRight": playNext(); break;
     case "ArrowLeft": playPrev(); break;
     case "t": case "T": toggleText(); break;
+    case "f": case "F": toggleFullscreen(); break;
+    case "b": case "B": toggleSubtitleBlur(); break;
     case "l": case "L": toggleLoop(); break;
     case "1": setSpeed(0.5); break;
     case "2": setSpeed(0.75); break;

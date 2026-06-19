@@ -9,5 +9,5 @@ class Config:
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024 * 1024  # 2 GB upload limit
     WHISPER_MODEL = os.environ.get('WHISPER_MODEL', 'base')
     WHISPER_LANGUAGE = os.environ.get('WHISPER_LANGUAGE', 'en')
-    CHUNK_TARGET_MIN = int(os.environ.get('CHUNK_TARGET_MIN', '8'))
-    CHUNK_TARGET_MAX = int(os.environ.get('CHUNK_TARGET_MAX', '22'))
+    CHUNK_TARGET_MIN = int(os.environ.get('CHUNK_TARGET_MIN', '4'))
+    CHUNK_TARGET_MAX = int(os.environ.get('CHUNK_TARGET_MAX', '12'))
