@@ -2,7 +2,7 @@ const SEGMENTS = APP_CONFIG.segments;
 const API_BASE = APP_CONFIG.apiBaseUrl;
 
 let state = { done: {}, review: {}, attempts: {} };
-let currentTab = "all";
+let currentTab = "pending";
 let currentIndex = 0;
 let textVisible = false;
 let loopMode = false;
@@ -56,7 +56,7 @@ function findFirstUnfinished() {
 function getFilteredSegments() {
   if (currentTab === "review") return SEGMENTS.filter((s, i) => state.review[i]);
   if (currentTab === "done") return SEGMENTS.filter((s, i) => state.done[i]);
-  return SEGMENTS;
+  return SEGMENTS.filter((s, i) => !state.done[i] && !state.review[i]);
 }
 
 function fmtTime(sec) {
@@ -130,22 +130,23 @@ function playNext() {
   const filtered = getFilteredSegments();
   const ids = filtered.map(s => s.id);
   if (ids.length === 0) return;
-  if (currentTab === "all") {
-    playSegment(Math.min(currentIndex + 1, SEGMENTS.length - 1));
-  } else {
-    const pos = ids.indexOf(currentIndex);
+  const pos = ids.indexOf(currentIndex);
+  if (pos >= 0) {
     playSegment(ids[(pos + 1) % ids.length]);
+  } else {
+    playSegment(ids[0]);
   }
 }
 
 function playPrev() {
-  if (currentTab === "all") {
-    playSegment(Math.max(currentIndex - 1, 0));
-  } else {
-    const ids = getFilteredSegments().map(s => s.id);
-    if (ids.length === 0) return;
-    const pos = ids.indexOf(currentIndex);
+  const filtered = getFilteredSegments();
+  const ids = filtered.map(s => s.id);
+  if (ids.length === 0) return;
+  const pos = ids.indexOf(currentIndex);
+  if (pos >= 0) {
     playSegment(ids[(pos - 1 + ids.length) % ids.length]);
+  } else {
+    playSegment(ids[ids.length - 1]);
   }
 }
 
@@ -190,7 +191,7 @@ function updateUI() {
   document.getElementById("doneCount").textContent = dc;
   document.getElementById("reviewCount").textContent = rc;
   document.getElementById("attemptCount").textContent = ac;
-  document.getElementById("allBadge").textContent = SEGMENTS.length;
+  document.getElementById("pendingBadge").textContent = SEGMENTS.length - dc - rc;
   document.getElementById("reviewBadge").textContent = rc;
   document.getElementById("doneBadge").textContent = dc;
 
