@@ -34,7 +34,7 @@
 
   <div class="video-container">
     <video id="player" preload="auto">
-      <source src="/media/{{ slug }}/{{ mp4_filename }}" type="video/mp4">
+      <source src="/media/{{ slug }}/{{ video_filename }}" type="{{ video_mimetype }}">
     </video>
     <div class="subtitle-blur active" id="subtitleBlur"></div>
     <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen">&#x26F6;</button>

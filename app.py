@@ -38,8 +38,8 @@ def list_movies():
     for d in sorted(data_dir.iterdir()):
         if not d.is_dir():
             continue
-        mp4_files = list(d.glob("*.mp4"))
-        if not mp4_files:
+        video_files = [f for f in d.iterdir() if f.suffix.lower() in ('.mp4', '.mkv', '.avi', '.mov', '.webm')]
+        if not video_files:
             continue
         segments_file = d / "segments.json"
         slug = d.name
@@ -69,10 +69,19 @@ def list_movies():
     return movies
 
 
-def find_mp4(slug):
+VIDEO_EXTS = {'.mp4', '.mkv', '.avi', '.mov', '.webm'}
+
+
+def find_video(slug):
     movie_dir = Config.DATA_DIR / slug
-    mp4_files = list(movie_dir.glob("*.mp4"))
-    return mp4_files[0] if mp4_files else None
+    # Prefer MP4 (browser-compatible) over other formats
+    mp4 = list(movie_dir.glob("*.mp4"))
+    if mp4:
+        return mp4[0]
+    for f in movie_dir.iterdir():
+        if f.suffix.lower() in VIDEO_EXTS:
+            return f
+    return None
 
 
 def slugify(name):
@@ -82,27 +91,59 @@ def slugify(name):
     return name.lower() or "video"
 
 
+def _convert_to_mp4(video_path, movie_dir, progress_callback=None):
+    """Convert non-MP4 video to MP4 using ffmpeg."""
+    mp4_path = movie_dir / (video_path.stem + ".mp4")
+    if mp4_path.exists():
+        return mp4_path
+    if progress_callback:
+        progress_callback("Converting to MP4...")
+    cmd = [
+        "ffmpeg", "-y", "-i", str(video_path),
+        "-c:v", "h264_videotoolbox", "-c:a", "aac", "-ac", "2",
+        "-movflags", "+faststart",
+        "-loglevel", "error",
+        str(mp4_path),
+    ]
+    import subprocess
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed: {result.stderr}")
+    return mp4_path
+
+
 def _run_processing(slug):
     from processing.chunker import process_srt
     from processing.transcribe import TranscriptionError, run_whisper
 
     movie_dir = Config.DATA_DIR / slug
-    mp4 = find_mp4(slug)
-    if not mp4:
+    video = find_video(slug)
+    if not video:
         with _processing_lock:
-            _processing_status[slug] = {"running": False, "error": "No MP4 file found"}
+            _processing_status[slug] = {"running": False, "error": "No video file found"}
         return
-
-    with _processing_lock:
-        _processing_status[slug] = {"running": True, "message": "Transcribing with Whisper..."}
 
     def on_progress(msg):
         with _processing_lock:
             _processing_status[slug] = {"running": True, "message": msg}
 
+    # Convert non-MP4 to MP4 for browser playback
+    if video.suffix.lower() != ".mp4":
+        with _processing_lock:
+            _processing_status[slug] = {"running": True, "message": "Converting to MP4..."}
+        try:
+            video = _convert_to_mp4(video, movie_dir, progress_callback=on_progress)
+        except RuntimeError as e:
+            with _processing_lock:
+                _processing_status[slug] = {"running": False, "error": str(e)}
+            return
+
+    with _processing_lock:
+        _processing_status[slug] = {"running": True, "message": "Transcribing with Whisper..."}
+
     try:
         srt_path = run_whisper(
-            mp4, movie_dir,
+            video, movie_dir,
             model=app.config["WHISPER_MODEL"],
             language=app.config["WHISPER_LANGUAGE"],
             progress_callback=on_progress,
@@ -152,8 +193,13 @@ def player(slug):
     segments = json.loads(segments_file.read_text(encoding="utf-8"))
     title = slug.replace("_", " ").replace("-", " ")
 
-    mp4 = find_mp4(slug)
-    mp4_filename = mp4.name if mp4 else ""
+    video = find_video(slug)
+    video_filename = video.name if video else ""
+    mime_map = {
+        '.mp4': 'video/mp4', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo',
+        '.mov': 'video/quicktime', '.webm': 'video/webm',
+    }
+    video_mimetype = mime_map.get(video.suffix.lower(), 'video/mp4') if video else 'video/mp4'
 
     get_or_create_movie(slug, title=title, total_segments=len(segments))
 
@@ -163,7 +209,8 @@ def player(slug):
         title=title,
         segments=segments,
         total=len(segments),
-        mp4_filename=mp4_filename,
+        video_filename=video_filename,
+        video_mimetype=video_mimetype,
     )
 
 
@@ -264,7 +311,12 @@ def serve_media(slug, filename):
     file_path = Config.DATA_DIR / slug / filename
     if not file_path.exists() or not file_path.is_file():
         abort(404)
-    return send_file(file_path, mimetype="video/mp4", conditional=True)
+    mimetypes = {
+        '.mp4': 'video/mp4', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo',
+        '.mov': 'video/quicktime', '.webm': 'video/webm',
+    }
+    mime = mimetypes.get(file_path.suffix.lower(), 'video/mp4')
+    return send_file(file_path, mimetype=mime, conditional=True)
 
 
 # ─── Progress API ────────────────────────────────────────────────────────
@@ -282,8 +334,9 @@ def update_progress(slug, segment_id):
     status = data.get("status", "pending")
     if status not in ("done", "review", "pending"):
         abort(400, description="Invalid status")
+    plays = data.get("plays", 0)
     movie = get_or_create_movie(slug)
-    update_segment_status(movie["id"], segment_id, status)
+    update_segment_status(movie["id"], segment_id, status, plays)
     return jsonify({"ok": True})
 
 

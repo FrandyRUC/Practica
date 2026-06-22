@@ -28,10 +28,11 @@ async function loadState() {
 }
 
 function saveSegmentStatus(segmentId, status) {
+  const plays = state.attempts[segmentId] || 0;
   fetch(API_BASE + "/progress/" + segmentId, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status: status }),
+    body: JSON.stringify({ status: status, plays: plays }),
   }).catch(e => console.warn("Failed to save:", e));
 }
 
@@ -87,6 +88,11 @@ function playSegment(index) {
   scrollToSegment(index);
 }
 
+player.addEventListener("click", (e) => {
+  e.preventDefault();
+  togglePause();
+});
+
 player.addEventListener("timeupdate", () => {
   const seg = SEGMENTS[currentIndex];
   if (!seg) return;
@@ -129,7 +135,11 @@ function markReview() {
 function playNext() {
   const filtered = getFilteredSegments();
   const ids = filtered.map(s => s.id);
-  if (ids.length === 0) return;
+  if (ids.length === 0) {
+    player.pause();
+    updateUI();
+    return;
+  }
   const pos = ids.indexOf(currentIndex);
   if (pos >= 0) {
     playSegment(ids[(pos + 1) % ids.length]);
@@ -259,7 +269,7 @@ function updateUI() {
       '<span class="idx">#' + (seg.id + 1) + '</span>' +
       '<span class="time">' + fmtTime(seg.start) + '</span>' +
       '<span class="txt">' + seg.text + '</span>' +
-      (attempts > 1 ? '<span style="color:#888;font-size:0.75em">x' + attempts + '</span>' : '') +
+      (attempts > 0 ? '<span style="color:#888;font-size:0.75em">' + attempts + 'x</span>' : '') +
       '<span class="status">' + icon + '</span></div>';
   }).join("");
 }

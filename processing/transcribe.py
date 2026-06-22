@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 
@@ -31,25 +30,56 @@ def run_whisper(video_path, output_dir, model="base", language="en", progress_ca
 
     segments_iter, info = whisper_model.transcribe(
         str(video_path), language=language, vad_filter=True,
+        word_timestamps=True,
     )
 
     duration = info.duration or 1
+    # Split into fine-grained entries using word-level pauses
     srt_entries = []
     idx = 0
+    PAUSE_THRESHOLD = 0.4
 
     for seg in segments_iter:
-        idx += 1
-        srt_entries.append({
-            "id": idx,
-            "start": seg.start,
-            "end": seg.end,
-            "text": seg.text.strip(),
-        })
+        words = seg.words or []
+        if not words:
+            idx += 1
+            srt_entries.append({
+                "id": idx, "start": seg.start, "end": seg.end,
+                "text": seg.text.strip(),
+            })
+        else:
+            # Group words into sub-sentences by pauses
+            group_start = words[0].start
+            group_words = [words[0].word]
+
+            for i in range(1, len(words)):
+                gap = words[i].start - words[i - 1].end
+                if gap >= PAUSE_THRESHOLD:
+                    idx += 1
+                    srt_entries.append({
+                        "id": idx,
+                        "start": group_start,
+                        "end": words[i - 1].end,
+                        "text": "".join(group_words).strip(),
+                    })
+                    group_start = words[i].start
+                    group_words = [words[i].word]
+                else:
+                    group_words.append(words[i].word)
+
+            if group_words:
+                idx += 1
+                srt_entries.append({
+                    "id": idx,
+                    "start": group_start,
+                    "end": words[-1].end,
+                    "text": "".join(group_words).strip(),
+                })
+
         if progress_callback:
             pct = min(99, int(seg.end / duration * 100))
             progress_callback(f"Transcribing... {pct}%  ({_fmt_ts(seg.end)} / {_fmt_ts(duration)})")
 
-    # Write SRT file
     with open(srt_path, "w", encoding="utf-8") as f:
         for entry in srt_entries:
             f.write(f"{entry['id']}\n")

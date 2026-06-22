@@ -83,20 +83,15 @@ def get_progress(movie_id):
     }
 
 
-def update_segment_status(movie_id, segment_id, status):
+def update_segment_status(movie_id, segment_id, status, plays=0):
     db = get_db()
-    existing = db.execute(
-        "SELECT attempts FROM progress WHERE movie_id=? AND segment_id=?",
-        (movie_id, segment_id),
-    ).fetchone()
-    attempts = (existing["attempts"] if existing else 0) + 1
     db.execute(
         """INSERT INTO progress (movie_id, segment_id, status, attempts, updated_at)
            VALUES (?, ?, ?, ?, datetime('now'))
            ON CONFLICT(movie_id, segment_id)
            DO UPDATE SET status=excluded.status, attempts=excluded.attempts,
                          updated_at=excluded.updated_at""",
-        (movie_id, segment_id, status, attempts),
+        (movie_id, segment_id, status, plays),
     )
     db.commit()
     db.close()
