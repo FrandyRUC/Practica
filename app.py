@@ -100,7 +100,8 @@ def _convert_to_mp4(video_path, movie_dir, progress_callback=None):
         progress_callback("Converting to MP4...")
     cmd = [
         "ffmpeg", "-y", "-i", str(video_path),
-        "-c:v", "h264_videotoolbox", "-c:a", "aac", "-ac", "2",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+        "-c:a", "aac", "-ac", "2",
         "-movflags", "+faststart",
         "-loglevel", "error",
         str(mp4_path),
@@ -350,4 +351,4 @@ def reset_movie_progress(slug):
 if __name__ == "__main__":
     init_db()
     Config.DATA_DIR.mkdir(exist_ok=True)
-    app.run(debug=True, port=9090)
+    app.run(host="0.0.0.0", port=9090)

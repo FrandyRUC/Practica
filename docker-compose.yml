@@ -1,0 +1,15 @@
+services:
+  practica:
+    build: .
+    ports:
+      - "9090:9090"
+    volumes:
+      - practica-data:/app/data
+    environment:
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+      - WHISPER_MODEL=${WHISPER_MODEL:-base}
+      - WHISPER_LANGUAGE=${WHISPER_LANGUAGE:-en}
+    restart: unless-stopped
+
+volumes:
+  practica-data:
