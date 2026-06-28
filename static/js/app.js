@@ -8,6 +8,13 @@ let textVisible = false;
 let loopMode = false;
 
 const player = document.getElementById("player");
+const subBlur = document.getElementById("subBlur");
+const blurCtx = subBlur.getContext("2d");
+const STRIP_W = 480;
+const COVER = 0.20;
+const hasRVFC = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
+let blurOn = true;
+let blurRafId = null;
 
 async function loadState() {
   try {
@@ -77,6 +84,8 @@ function playSegment(index) {
   document.getElementById("segmentTime").textContent =
     fmtTime(seg.start) + " - " + fmtTime(seg.end) + " (" + seg.duration + "s)";
   document.getElementById("segmentText").textContent = seg.text;
+  const zhEl = document.getElementById("segmentZh");
+  if (zhEl) zhEl.textContent = seg.zh || "";
 
   textVisible = false;
   document.getElementById("segmentText").className = "segment-text blurred";
@@ -175,43 +184,54 @@ function toggleFullscreen() {
   }
 }
 
-function toggleSubtitleBlur() {
-  const el = document.getElementById("subtitleBlur");
-  const badge = document.getElementById("blurBadge");
-  el.classList.toggle("active");
-  const on = el.classList.contains("active");
-  badge.className = "loop-indicator " + (on ? "on" : "off");
-  badge.textContent = on ? "ON" : "";
+function sizeBlurCanvas() {
+  const vw = player.videoWidth, vh = player.videoHeight;
+  if (!vw) return;
+  subBlur.width = STRIP_W;
+  subBlur.height = Math.round(STRIP_W * (vh * COVER) / vw);
 }
 
-// Adjust blur overlay position for fullscreen (video letterboxing)
-function updateBlurPosition() {
-  const blurEl = document.getElementById("subtitleBlur");
-  if (!document.fullscreenElement) {
-    blurEl.style.left = "0";
-    blurEl.style.right = "0";
-    blurEl.style.bottom = "0";
-    blurEl.style.height = "18%";
-    return;
+function drawBlurStrip() {
+  const vw = player.videoWidth, vh = player.videoHeight;
+  if (vw) {
+    const srcY = Math.round(vh * (1 - COVER));
+    const srcH = Math.round(vh * COVER);
+    blurCtx.drawImage(player, 0, srcY, vw, srcH, 0, 0, subBlur.width, subBlur.height);
   }
-  const vw = player.videoWidth;
-  const vh = player.videoHeight;
-  if (!vw || !vh) return;
-  const container = document.querySelector(".video-container");
-  const cw = container.clientWidth;
-  const ch = container.clientHeight;
-  const scale = Math.min(cw / vw, ch / vh);
-  const renderW = vw * scale;
-  const renderH = vh * scale;
-  const offsetX = (cw - renderW) / 2;
-  const offsetY = (ch - renderH) / 2;
-  blurEl.style.left = offsetX + "px";
-  blurEl.style.right = offsetX + "px";
-  blurEl.style.bottom = offsetY + "px";
-  blurEl.style.height = (renderH * 0.18) + "px";
+  if (blurOn && !player.paused) scheduleBlur();
 }
 
-document.addEventListener("fullscreenchange", updateBlurPosition);
+function scheduleBlur() {
+  blurRafId = hasRVFC
+    ? player.requestVideoFrameCallback(drawBlurStrip)
+    : requestAnimationFrame(drawBlurStrip);
+}
+
+function cancelBlur() {
+  if (blurRafId == null) return;
+  if (hasRVFC) player.cancelVideoFrameCallback(blurRafId);
+  else cancelAnimationFrame(blurRafId);
+  blurRafId = null;
+}
+
+function setBlur(on) {
+  blurOn = on;
+  subBlur.classList.toggle("on", on);
+  if (on) { sizeBlurCanvas(); drawBlurStrip(); }
+  else cancelBlur();
+}
+
+player.addEventListener("loadedmetadata", sizeBlurCanvas);
+player.addEventListener("play", () => { if (blurOn) scheduleBlur(); });
+player.addEventListener("pause", () => { if (blurOn) drawBlurStrip(); });
+player.addEventListener("seeked", () => { if (blurOn) drawBlurStrip(); });
+
+function toggleSubtitleBlur() {
+  setBlur(!blurOn);
+  const badge = document.getElementById("blurBadge");
+  badge.className = "loop-indicator " + (blurOn ? "on" : "off");
+  badge.textContent = blurOn ? "ON" : "";
+}
 
 function toggleLoop() {
   loopMode = !loopMode;
@@ -268,7 +288,7 @@ function updateUI() {
       '" data-id="' + seg.id + '" onclick="playSegment(' + seg.id + ')">' +
       '<span class="idx">#' + (seg.id + 1) + '</span>' +
       '<span class="time">' + fmtTime(seg.start) + '</span>' +
-      '<span class="txt">' + seg.text + '</span>' +
+      '<span class="txt">' + seg.text + (seg.zh ? '<span class="zh">' + seg.zh + '</span>' : '') + '</span>' +
       (attempts > 0 ? '<span style="color:#888;font-size:0.75em">' + attempts + 'x</span>' : '') +
       '<span class="status">' + icon + '</span></div>';
   }).join("");
@@ -280,7 +300,7 @@ document.addEventListener("keydown", (e) => {
     case " ": e.preventDefault(); togglePause(); break;
     case "p": case "P": replayFromStart(); break;
     case "Enter": e.preventDefault(); markDone(); break;
-    case "r": case "R": markReview(); break;
+    case "r": case "R": if (!e.ctrlKey && !e.metaKey) markReview(); break;
     case "ArrowRight": playNext(); break;
     case "ArrowLeft": playPrev(); break;
     case "t": case "T": toggleText(); break;
@@ -311,6 +331,7 @@ async function init() {
   currentIndex = findFirstUnfinished();
   updateUI();
   playSegment(currentIndex);
+  if (blurOn) setBlur(true);
 }
 
 init();

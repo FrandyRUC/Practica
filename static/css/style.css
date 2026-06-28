@@ -112,14 +112,13 @@ h1 { text-align: center; font-size: 1.3em; margin-bottom: 8px; color: #e0e0e0; }
 
 .video-container { background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 12px; position: relative; }
 video { width: 100%; display: block; }
-.subtitle-blur {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  height: 18%; pointer-events: none; z-index: 2;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  background: rgba(0, 0, 0, 0.1);
-  transition: opacity 0.2s;
+#subBlur {
+  position: absolute; left: 0; bottom: 0;
+  width: 100%; height: 20%;
+  display: none; pointer-events: none; z-index: 2;
+  filter: blur(6px) brightness(1.06) saturate(1.1);
 }
-.subtitle-blur:not(.active) { opacity: 0; backdrop-filter: none; -webkit-backdrop-filter: none; background: none; }
+#subBlur.on { display: block; }
 .video-container:fullscreen,
 .video-container:-webkit-full-screen { background: #000; }
 .video-container:fullscreen video,
@@ -152,6 +151,10 @@ video { width: 100%; display: block; }
 }
 .segment-text.blurred:hover {
   color: rgba(255,255,255,0.5); text-shadow: none;
+}
+.segment-zh {
+  text-align: center; color: #aaa; font-size: 0.9em;
+  min-height: 1.4em; padding: 4px 0;
 }
 
 .controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -208,6 +211,7 @@ video { width: 100%; display: block; }
   overflow: hidden; text-overflow: ellipsis;
 }
 .segment-item .status { font-size: 0.85em; min-width: 20px; }
+.segment-item .zh { display: block; color: #888; font-size: 0.85em; margin-top: 2px; }
 
 .keyboard-hints {
   text-align: center; font-size: 0.75em; color: #555; margin-top: 10px;

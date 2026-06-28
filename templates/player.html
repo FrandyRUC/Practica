@@ -36,7 +36,7 @@
     <video id="player" preload="auto">
       <source src="/media/{{ slug }}/{{ video_filename }}" type="{{ video_mimetype }}">
     </video>
-    <div class="subtitle-blur active" id="subtitleBlur"></div>
+    <canvas id="subBlur" aria-hidden="true"></canvas>
     <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen">&#x26F6;</button>
   </div>
 
@@ -59,6 +59,7 @@
     <div class="segment-text blurred" id="segmentText" onclick="toggleText()">
       Loading...
     </div>
+    <div class="segment-zh" id="segmentZh"></div>
   </div>
 
   <div class="controls">
