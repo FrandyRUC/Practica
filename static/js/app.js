@@ -11,7 +11,8 @@ const player = document.getElementById("player");
 const subBlur = document.getElementById("subBlur");
 const blurCtx = subBlur.getContext("2d");
 const STRIP_W = 480;
-const COVER = 0.20;
+const SUB_TOP = 0.83;
+const SUB_BOT = 1.00;
 const hasRVFC = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
 let blurOn = true;
 let blurRafId = null;
@@ -187,15 +188,46 @@ function toggleFullscreen() {
 function sizeBlurCanvas() {
   const vw = player.videoWidth, vh = player.videoHeight;
   if (!vw) return;
+  const stripH = SUB_BOT - SUB_TOP;
   subBlur.width = STRIP_W;
-  subBlur.height = Math.round(STRIP_W * (vh * COVER) / vw);
+  subBlur.height = Math.round(STRIP_W * (vh * stripH) / vw);
+  positionBlur();
+}
+
+function positionBlur() {
+  const vw = player.videoWidth, vh = player.videoHeight;
+  if (!vw || !vh) return;
+  const container = document.querySelector(".video-container");
+  const cw = container.clientWidth;
+  const ch = container.clientHeight;
+  const stripH = SUB_BOT - SUB_TOP;
+  const bottomMargin = 1 - SUB_BOT;
+
+  if (document.fullscreenElement) {
+    const scale = Math.min(cw / vw, ch / vh);
+    const renderW = vw * scale;
+    const renderH = vh * scale;
+    const offsetX = (cw - renderW) / 2;
+    const offsetY = (ch - renderH) / 2;
+    subBlur.style.left = offsetX + "px";
+    subBlur.style.width = renderW + "px";
+    subBlur.style.height = (renderH * stripH) + "px";
+    subBlur.style.bottom = (offsetY + renderH * bottomMargin) + "px";
+  } else {
+    const renderW = player.clientWidth;
+    const renderH = player.clientHeight;
+    subBlur.style.left = "0";
+    subBlur.style.width = renderW + "px";
+    subBlur.style.height = (renderH * stripH) + "px";
+    subBlur.style.bottom = (renderH * bottomMargin) + "px";
+  }
 }
 
 function drawBlurStrip() {
   const vw = player.videoWidth, vh = player.videoHeight;
   if (vw) {
-    const srcY = Math.round(vh * (1 - COVER));
-    const srcH = Math.round(vh * COVER);
+    const srcY = Math.round(vh * SUB_TOP);
+    const srcH = Math.round(vh * (SUB_BOT - SUB_TOP));
     blurCtx.drawImage(player, 0, srcY, vw, srcH, 0, 0, subBlur.width, subBlur.height);
   }
   if (blurOn && !player.paused) scheduleBlur();
@@ -225,6 +257,8 @@ player.addEventListener("loadedmetadata", sizeBlurCanvas);
 player.addEventListener("play", () => { if (blurOn) scheduleBlur(); });
 player.addEventListener("pause", () => { if (blurOn) drawBlurStrip(); });
 player.addEventListener("seeked", () => { if (blurOn) drawBlurStrip(); });
+document.addEventListener("fullscreenchange", positionBlur);
+window.addEventListener("resize", positionBlur);
 
 function toggleSubtitleBlur() {
   setBlur(!blurOn);
