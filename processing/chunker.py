@@ -9,6 +9,11 @@ NOISE_PATTERN = re.compile(
 )
 
 SENTENCE_SPLIT = re.compile(r'(?<=[.!?])\s+')
+CLAUSE_SPLIT = re.compile(
+    r'(?<=,)\s+|(?<=\.\.\.)\s*|\s+(?=—)|—\s*'
+    r'|\s+(?:and|but|so|because|then|or|yet)\s+',
+    re.IGNORECASE,
+)
 
 
 def parse_srt(srt_path):
@@ -45,23 +50,19 @@ def _clip_duration(entry, target_max):
     return entry
 
 
-def _split_long_entry(entry, target_max):
-    """Split a single long SRT entry into multiple pieces by sentence boundaries."""
-    entry = _clip_duration(entry, target_max)
+def _split_by_pattern(entry, pattern, target_max):
+    """Split an entry by a regex pattern, distributing time by character ratio."""
+    parts_text = pattern.split(entry["text"])
+    parts_text = [s.strip() for s in parts_text if s.strip()]
+    if len(parts_text) <= 1:
+        return [entry]
+
     dur = entry["end"] - entry["start"]
-    if dur <= target_max:
-        return [entry]
-
-    sentences = SENTENCE_SPLIT.split(entry["text"])
-    sentences = [s.strip() for s in sentences if s.strip()]
-    if len(sentences) <= 1:
-        return [entry]
-
-    total_chars = sum(len(s) for s in sentences)
+    total_chars = sum(len(s) for s in parts_text)
     parts = []
     t = entry["start"]
-    for s in sentences:
-        frac = len(s) / total_chars if total_chars else 1 / len(sentences)
+    for s in parts_text:
+        frac = len(s) / total_chars if total_chars else 1 / len(parts_text)
         s_dur = dur * frac
         parts.append({"start": t, "end": t + s_dur, "text": s})
         t += s_dur
@@ -70,7 +71,8 @@ def _split_long_entry(entry, target_max):
     cur = parts[0].copy()
     for p in parts[1:]:
         would_be = p["end"] - cur["start"]
-        if would_be <= target_max:
+        would_words = len((cur["text"] + " " + p["text"]).split())
+        if would_be <= target_max and would_words <= 25:
             cur["end"] = p["end"]
             cur["text"] = cur["text"] + " " + p["text"]
         else:
@@ -80,14 +82,39 @@ def _split_long_entry(entry, target_max):
     return merged
 
 
-def smart_chunk(entries, target_min=4, target_max=12, max_gap=0.8):
+def _split_long_entry(entry, target_max, max_words=25):
+    """Split a single long SRT entry into multiple pieces by sentence boundaries,
+    then by clause boundaries if still too many words."""
+    entry = _clip_duration(entry, target_max)
+    dur = entry["end"] - entry["start"]
+    word_count = len(entry["text"].split())
+
+    needs_split = dur > target_max or word_count > max_words
+
+    if not needs_split:
+        return [entry]
+
+    # First pass: split by sentence boundaries
+    results = _split_by_pattern(entry, SENTENCE_SPLIT, target_max)
+
+    # Second pass: split by clause boundaries if still too many words
+    final = []
+    for e in results:
+        if len(e["text"].split()) > max_words:
+            final.extend(_split_by_pattern(e, CLAUSE_SPLIT, target_max))
+        else:
+            final.append(e)
+    return final
+
+
+def smart_chunk(entries, target_min=4, target_max=12, max_gap=0.8, max_words=25):
     if not entries:
         return []
 
     # Pre-split: break long SRT entries into smaller pieces
     split_entries = []
     for e in entries:
-        split_entries.extend(_split_long_entry(e, target_max))
+        split_entries.extend(_split_long_entry(e, target_max, max_words=max_words))
 
     # Pass 1: merge consecutive entries, but never across large gaps
     chunks = []
@@ -101,8 +128,12 @@ def smart_chunk(entries, target_min=4, target_max=12, max_gap=0.8):
         cur_dur = current["end"] - current["start"]
         gap = e["start"] - current["end"]
         would_be = e["end"] - current["start"]
+        would_words = len((current["text"] + " " + e["text"]).split())
 
-        if gap < max_gap and cur_dur < target_min and would_be <= target_max:
+        if would_words > max_words:
+            chunks.append(current)
+            current = {"start": e["start"], "end": e["end"], "text": e["text"]}
+        elif gap < max_gap and cur_dur < target_min and would_be <= target_max:
             current["end"] = e["end"]
             current["text"] = current["text"] + " " + e["text"]
         elif gap < 0.3 and would_be <= target_max:
