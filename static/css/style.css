@@ -118,6 +118,14 @@ video { width: 100%; display: block; }
   filter: blur(6px) brightness(1.06) saturate(1.1);
 }
 #subBlur.on { display: block; }
+#blurHandle {
+  position: absolute; left: 0; display: none; z-index: 3;
+  height: 12px; cursor: ns-resize;
+  background: transparent;
+}
+#blurHandle:hover, #blurHandle:active {
+  background: rgba(255,255,255,0.15);
+}
 .video-container:fullscreen,
 .video-container:-webkit-full-screen { background: #000; }
 .video-container:fullscreen video,

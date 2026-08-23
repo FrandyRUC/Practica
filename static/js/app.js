@@ -4,18 +4,19 @@ const API_BASE = APP_CONFIG.apiBaseUrl;
 let state = { done: {}, review: {}, attempts: {} };
 let currentTab = "pending";
 let currentIndex = 0;
-let textVisible = false;
-let loopMode = false;
+let textVisible = true;
+let loopMode = true;
 
 const player = document.getElementById("player");
 const subBlur = document.getElementById("subBlur");
 const blurCtx = subBlur.getContext("2d");
 const STRIP_W = 480;
-const SUB_TOP = 0.83;
+let subTop = parseFloat(localStorage.getItem("blurSubTop")) || 0.83;
 const SUB_BOT = 1.00;
 const hasRVFC = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
 let blurOn = true;
 let blurRafId = null;
+let draggingBlur = false;
 
 async function loadState() {
   try {
@@ -88,8 +89,8 @@ function playSegment(index) {
   const zhEl = document.getElementById("segmentZh");
   if (zhEl) zhEl.textContent = seg.zh || "";
 
-  textVisible = false;
-  document.getElementById("segmentText").className = "segment-text blurred";
+  document.getElementById("segmentText").className =
+    "segment-text" + (textVisible ? "" : " blurred");
 
   player.currentTime = seg.start;
   player.play();
@@ -188,7 +189,7 @@ function toggleFullscreen() {
 function sizeBlurCanvas() {
   const vw = player.videoWidth, vh = player.videoHeight;
   if (!vw) return;
-  const stripH = SUB_BOT - SUB_TOP;
+  const stripH = SUB_BOT - subTop;
   subBlur.width = STRIP_W;
   subBlur.height = Math.round(STRIP_W * (vh * stripH) / vw);
   positionBlur();
@@ -200,9 +201,10 @@ function positionBlur() {
   const container = document.querySelector(".video-container");
   const cw = container.clientWidth;
   const ch = container.clientHeight;
-  const stripH = SUB_BOT - SUB_TOP;
+  const stripH = SUB_BOT - subTop;
   const bottomMargin = 1 - SUB_BOT;
 
+  const handle = document.getElementById("blurHandle");
   if (document.fullscreenElement) {
     const scale = Math.min(cw / vw, ch / vh);
     const renderW = vw * scale;
@@ -213,6 +215,7 @@ function positionBlur() {
     subBlur.style.width = renderW + "px";
     subBlur.style.height = (renderH * stripH) + "px";
     subBlur.style.bottom = (offsetY + renderH * bottomMargin) + "px";
+    if (handle) handle.style.display = "none";
   } else {
     const renderW = player.clientWidth;
     const renderH = player.clientHeight;
@@ -220,14 +223,19 @@ function positionBlur() {
     subBlur.style.width = renderW + "px";
     subBlur.style.height = (renderH * stripH) + "px";
     subBlur.style.bottom = (renderH * bottomMargin) + "px";
+    if (handle && blurOn) {
+      handle.style.display = "block";
+      handle.style.width = renderW + "px";
+      handle.style.bottom = (renderH * bottomMargin + renderH * stripH - 4) + "px";
+    }
   }
 }
 
 function drawBlurStrip() {
   const vw = player.videoWidth, vh = player.videoHeight;
   if (vw) {
-    const srcY = Math.round(vh * SUB_TOP);
-    const srcH = Math.round(vh * (SUB_BOT - SUB_TOP));
+    const srcY = Math.round(vh * subTop);
+    const srcH = Math.round(vh * (SUB_BOT - subTop));
     blurCtx.drawImage(player, 0, srcY, vw, srcH, 0, 0, subBlur.width, subBlur.height);
   }
   if (blurOn && !player.paused) scheduleBlur();
@@ -249,8 +257,14 @@ function cancelBlur() {
 function setBlur(on) {
   blurOn = on;
   subBlur.classList.toggle("on", on);
-  if (on) { sizeBlurCanvas(); drawBlurStrip(); }
-  else cancelBlur();
+  const handle = document.getElementById("blurHandle");
+  if (on) {
+    sizeBlurCanvas();
+    drawBlurStrip();
+  } else {
+    cancelBlur();
+    if (handle) handle.style.display = "none";
+  }
 }
 
 player.addEventListener("loadedmetadata", sizeBlurCanvas);
@@ -259,6 +273,40 @@ player.addEventListener("pause", () => { if (blurOn) drawBlurStrip(); });
 player.addEventListener("seeked", () => { if (blurOn) drawBlurStrip(); });
 document.addEventListener("fullscreenchange", positionBlur);
 window.addEventListener("resize", positionBlur);
+
+(function initBlurHandle() {
+  const handle = document.getElementById("blurHandle");
+  if (!handle) return;
+  function onDown(e) {
+    if (document.fullscreenElement) return;
+    e.preventDefault();
+    draggingBlur = true;
+    document.body.style.cursor = "ns-resize";
+    document.body.style.userSelect = "none";
+  }
+  function onMove(e) {
+    if (!draggingBlur) return;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const rect = player.getBoundingClientRect();
+    const relY = (clientY - rect.top) / rect.height;
+    subTop = Math.max(0.3, Math.min(0.95, relY));
+    sizeBlurCanvas();
+    if (blurOn) drawBlurStrip();
+  }
+  function onUp() {
+    if (!draggingBlur) return;
+    draggingBlur = false;
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    localStorage.setItem("blurSubTop", subTop);
+  }
+  handle.addEventListener("mousedown", onDown);
+  handle.addEventListener("touchstart", onDown, { passive: false });
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchend", onUp);
+})();
 
 function toggleSubtitleBlur() {
   setBlur(!blurOn);

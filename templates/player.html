@@ -37,6 +37,7 @@
       <source src="/media/{{ slug }}/{{ video_filename }}" type="{{ video_mimetype }}">
     </video>
     <canvas id="subBlur" aria-hidden="true"></canvas>
+    <div id="blurHandle"></div>
     <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen">&#x26F6;</button>
   </div>
 
@@ -49,14 +50,14 @@
           Blur Sub <span class="loop-indicator on" id="blurBadge">ON</span>
         </button>
         <button class="btn btn-small btn-secondary" onclick="toggleLoop()">
-          Loop <span class="loop-indicator off" id="loopBadge"></span>
+          Loop <span class="loop-indicator on" id="loopBadge">ON</span>
         </button>
         <button class="btn btn-small btn-secondary" onclick="toggleText()">
           Show/Hide
         </button>
       </div>
     </div>
-    <div class="segment-text blurred" id="segmentText" onclick="toggleText()">
+    <div class="segment-text" id="segmentText" onclick="toggleText()">
       Loading...
     </div>
     <div class="segment-zh" id="segmentZh"></div>
