@@ -107,45 +107,49 @@ def _split_long_entry(entry, target_max, max_words=25):
     return final
 
 
-def smart_chunk(entries, target_min=4, target_max=12, max_gap=0.8, max_words=25):
+def smart_chunk(entries, target_min=4, target_max=12, max_gap=0.8, max_words=25, merge=True):
     if not entries:
         return []
 
-    # Pre-split: break long SRT entries into smaller pieces
-    split_entries = []
-    for e in entries:
-        split_entries.extend(_split_long_entry(e, target_max, max_words=max_words))
+    if not merge:
+        chunks = [{"start": e["start"], "end": e["end"], "text": e["text"]} for e in entries]
+        chunks = [c for c in chunks if (c["end"] - c["start"]) >= 0.3]
+    else:
+        # Pre-split: break long SRT entries into smaller pieces
+        split_entries = []
+        for e in entries:
+            split_entries.extend(_split_long_entry(e, target_max, max_words=max_words))
 
-    # Pass 1: merge consecutive entries, but never across large gaps
-    chunks = []
-    current = {
-        "start": split_entries[0]["start"],
-        "end": split_entries[0]["end"],
-        "text": split_entries[0]["text"],
-    }
+        # Pass 1: merge consecutive entries, but never across large gaps
+        chunks = []
+        current = {
+            "start": split_entries[0]["start"],
+            "end": split_entries[0]["end"],
+            "text": split_entries[0]["text"],
+        }
 
-    for e in split_entries[1:]:
-        cur_dur = current["end"] - current["start"]
-        gap = e["start"] - current["end"]
-        would_be = e["end"] - current["start"]
-        would_words = len((current["text"] + " " + e["text"]).split())
+        for e in split_entries[1:]:
+            cur_dur = current["end"] - current["start"]
+            gap = e["start"] - current["end"]
+            would_be = e["end"] - current["start"]
+            would_words = len((current["text"] + " " + e["text"]).split())
 
-        if would_words > max_words:
-            chunks.append(current)
-            current = {"start": e["start"], "end": e["end"], "text": e["text"]}
-        elif gap < max_gap and cur_dur < target_min and would_be <= target_max:
-            current["end"] = e["end"]
-            current["text"] = current["text"] + " " + e["text"]
-        elif gap < 0.3 and would_be <= target_max:
-            current["end"] = e["end"]
-            current["text"] = current["text"] + " " + e["text"]
-        else:
-            chunks.append(current)
-            current = {"start": e["start"], "end": e["end"], "text": e["text"]}
-    chunks.append(current)
+            if would_words > max_words:
+                chunks.append(current)
+                current = {"start": e["start"], "end": e["end"], "text": e["text"]}
+            elif gap < max_gap and cur_dur < target_min and would_be <= target_max:
+                current["end"] = e["end"]
+                current["text"] = current["text"] + " " + e["text"]
+            elif gap < 0.3 and would_be <= target_max:
+                current["end"] = e["end"]
+                current["text"] = current["text"] + " " + e["text"]
+            else:
+                chunks.append(current)
+                current = {"start": e["start"], "end": e["end"], "text": e["text"]}
+        chunks.append(current)
 
-    # Filter out tiny fragments with no real speech (< 0.3s)
-    chunks = [c for c in chunks if (c["end"] - c["start"]) >= 0.3]
+        # Filter out tiny fragments with no real speech (< 0.3s)
+        chunks = [c for c in chunks if (c["end"] - c["start"]) >= 0.3]
 
     segments = []
     for i, c in enumerate(chunks):
@@ -159,9 +163,9 @@ def smart_chunk(entries, target_min=4, target_max=12, max_gap=0.8, max_words=25)
     return segments
 
 
-def process_srt(srt_path, output_path=None, **kwargs):
+def process_srt(srt_path, output_path=None, merge=True, **kwargs):
     entries = parse_srt(srt_path)
-    segments = smart_chunk(entries, **kwargs)
+    segments = smart_chunk(entries, merge=merge, **kwargs)
     if output_path:
         Path(output_path).write_text(
             json.dumps(segments, ensure_ascii=False, indent=2),

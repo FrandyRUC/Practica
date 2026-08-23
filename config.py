@@ -11,3 +11,4 @@ class Config:
     WHISPER_LANGUAGE = os.environ.get('WHISPER_LANGUAGE', 'en')
     CHUNK_TARGET_MIN = int(os.environ.get('CHUNK_TARGET_MIN', '4'))
     CHUNK_TARGET_MAX = int(os.environ.get('CHUNK_TARGET_MAX', '12'))
+    CHUNK_MERGE = os.environ.get('CHUNK_MERGE', 'false').lower() in ('true', '1', 'yes')

@@ -162,6 +162,7 @@ def _run_processing(slug):
         output_path=movie_dir / "segments.json",
         target_min=app.config["CHUNK_TARGET_MIN"],
         target_max=app.config["CHUNK_TARGET_MAX"],
+        merge=app.config["CHUNK_MERGE"],
     )
 
     get_or_create_movie(slug, total_segments=len(segments))
