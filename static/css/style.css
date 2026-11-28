@@ -98,6 +98,12 @@ h1 { text-align: center; font-size: 1.3em; margin-bottom: 8px; color: #e0e0e0; }
 }
 .stats-bar span { color: #4fc3f7; font-weight: bold; }
 
+.cycle-bar {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  background: #0f3460; border-radius: 8px; padding: 10px 15px;
+  margin-bottom: 12px; font-size: 0.95em; color: #4fc3f7;
+}
+
 .tabs { display: flex; gap: 4px; margin-bottom: 15px; }
 .tab {
   flex: 1; padding: 10px; text-align: center; background: #16213e;

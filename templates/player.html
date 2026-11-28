@@ -17,7 +17,8 @@
     <div>Total: <span id="totalCount">0</span></div>
     <div>Done: <span id="doneCount">0</span></div>
     <div>Review: <span id="reviewCount">0</span></div>
-    <div>Attempts: <span id="attemptCount">0</span></div>
+    <div>Drop: <span id="dropCount">0</span></div>
+    <div>Cycle: <span id="cycleCount">{{ cycles }}</span></div>
   </div>
 
   <div class="tabs">
@@ -30,6 +31,13 @@
     <button class="tab" data-tab="done">
       Completed <span class="badge" id="doneBadge">0</span>
     </button>
+    <button class="tab" data-tab="drop">
+      Dropped <span class="badge" id="dropBadge">0</span>
+    </button>
+  </div>
+
+  <div id="cycleBar" class="cycle-bar" style="display:none">
+    All done! <button class="btn btn-primary btn-small" onclick="startNewCycle()">New Cycle</button>
   </div>
 
   <div class="video-container">
@@ -68,6 +76,7 @@
       <button class="btn btn-primary" onclick="replayFromStart()">Replay</button>
       <button class="btn btn-success" onclick="markDone()">Got it &#10003;</button>
       <button class="btn btn-warning" onclick="markReview()">Review &#10007;</button>
+      <button class="btn btn-danger btn-small" onclick="markDrop()">Drop</button>
       <button class="btn btn-secondary" onclick="playNext()">Skip &rarr;</button>
     </div>
     <div class="speed-controls">
@@ -101,6 +110,7 @@
     <kbd>F</kbd> Fullscreen &nbsp;
     <kbd>B</kbd> Blur sub &nbsp;
     <kbd>L</kbd> Loop &nbsp;
+    <kbd>D</kbd> Drop &nbsp;
     <kbd>1-4</kbd> Speed
   </div>
 </div>
@@ -110,6 +120,7 @@
     slug: {{ slug | tojson }},
     segments: {{ segments | tojson }},
     apiBaseUrl: "/api/movies/{{ slug }}",
+    cycles: {{ cycles }},
   };
 </script>
 <script src="/static/js/app.js"></script>

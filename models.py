@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS movies (
     slug            TEXT UNIQUE NOT NULL,
     title           TEXT NOT NULL,
     total_segments  INTEGER DEFAULT 0,
+    cycles          INTEGER DEFAULT 0,
     created_at      TEXT DEFAULT (datetime('now'))
 );
 
@@ -35,6 +36,11 @@ def get_db():
 def init_db():
     db = get_db()
     db.executescript(SCHEMA_SQL)
+    try:
+        db.execute("ALTER TABLE movies ADD COLUMN cycles INTEGER DEFAULT 0")
+        db.commit()
+    except sqlite3.OperationalError:
+        pass
     db.close()
 
 
@@ -102,3 +108,17 @@ def reset_progress(movie_id):
     db.execute("DELETE FROM progress WHERE movie_id=?", (movie_id,))
     db.commit()
     db.close()
+
+
+def cycle_reset(movie_id):
+    db = get_db()
+    db.execute(
+        "UPDATE progress SET status='pending', attempts=0, updated_at=datetime('now') "
+        "WHERE movie_id=? AND status IN ('done', 'review')",
+        (movie_id,),
+    )
+    db.execute("UPDATE movies SET cycles = cycles + 1 WHERE id=?", (movie_id,))
+    db.commit()
+    row = db.execute("SELECT cycles FROM movies WHERE id=?", (movie_id,)).fetchone()
+    db.close()
+    return row["cycles"] if row else 0

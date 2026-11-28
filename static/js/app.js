@@ -1,7 +1,8 @@
 const SEGMENTS = APP_CONFIG.segments;
 const API_BASE = APP_CONFIG.apiBaseUrl;
 
-let state = { done: {}, review: {}, attempts: {} };
+let state = { done: {}, review: {}, drop: {}, attempts: {} };
+let cycles = APP_CONFIG.cycles || 0;
 let currentTab = "pending";
 let currentIndex = 0;
 let textVisible = true;
@@ -23,16 +24,17 @@ async function loadState() {
     const resp = await fetch(API_BASE + "/progress");
     if (resp.ok) {
       const data = await resp.json();
-      state = { done: {}, review: {}, attempts: {} };
+      state = { done: {}, review: {}, drop: {}, attempts: {} };
       for (const [segId, info] of Object.entries(data)) {
         if (info.status === "done") state.done[segId] = true;
-        if (info.status === "review") state.review[segId] = true;
+        else if (info.status === "review") state.review[segId] = true;
+        else if (info.status === "drop") state.drop[segId] = true;
         state.attempts[segId] = info.attempts || 0;
       }
     }
   } catch (e) {
     console.warn("Failed to load progress:", e);
-    state = { done: {}, review: {}, attempts: {} };
+    state = { done: {}, review: {}, drop: {}, attempts: {} };
   }
 }
 
@@ -58,7 +60,7 @@ document.querySelectorAll(".tab").forEach(t => {
 
 function findFirstUnfinished() {
   for (let i = 0; i < SEGMENTS.length; i++) {
-    if (!state.done[i]) return i;
+    if (!state.done[i] && !state.drop[i]) return i;
   }
   return 0;
 }
@@ -66,7 +68,8 @@ function findFirstUnfinished() {
 function getFilteredSegments() {
   if (currentTab === "review") return SEGMENTS.filter((s, i) => state.review[i]);
   if (currentTab === "done") return SEGMENTS.filter((s, i) => state.done[i]);
-  return SEGMENTS.filter((s, i) => !state.done[i] && !state.review[i]);
+  if (currentTab === "drop") return SEGMENTS.filter((s, i) => state.drop[i]);
+  return SEGMENTS.filter((s, i) => !state.done[i] && !state.review[i] && !state.drop[i]);
 }
 
 function fmtTime(sec) {
@@ -133,6 +136,7 @@ function replayFromStart() {
 function markDone() {
   state.done[currentIndex] = true;
   delete state.review[currentIndex];
+  delete state.drop[currentIndex];
   saveSegmentStatus(currentIndex, "done");
   playNext();
 }
@@ -141,6 +145,30 @@ function markReview() {
   state.review[currentIndex] = true;
   saveSegmentStatus(currentIndex, "review");
   playNext();
+}
+
+function markDrop() {
+  state.drop[currentIndex] = true;
+  delete state.done[currentIndex];
+  delete state.review[currentIndex];
+  saveSegmentStatus(currentIndex, "drop");
+  playNext();
+}
+
+function startNewCycle() {
+  fetch(API_BASE + "/cycle", { method: "POST" })
+    .then(r => r.json())
+    .then(data => {
+      cycles = data.cycles;
+      state.done = {};
+      state.review = {};
+      currentTab = "pending";
+      document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+      document.querySelector('.tab[data-tab="pending"]').classList.add("active");
+      updateUI();
+      currentIndex = findFirstUnfinished();
+      playSegment(currentIndex);
+    });
 }
 
 function playNext() {
@@ -344,28 +372,37 @@ function scrollToSegment(index) {
 function updateUI() {
   const dc = Object.keys(state.done).length;
   const rc = Object.keys(state.review).length;
-  const ac = Object.values(state.attempts).reduce((a, b) => a + b, 0);
+  const drc = Object.keys(state.drop).length;
+  const active = SEGMENTS.length - drc;
+  const pending = active - dc - rc;
 
-  document.getElementById("totalCount").textContent = SEGMENTS.length;
+  document.getElementById("totalCount").textContent = active;
   document.getElementById("doneCount").textContent = dc;
   document.getElementById("reviewCount").textContent = rc;
-  document.getElementById("attemptCount").textContent = ac;
-  document.getElementById("pendingBadge").textContent = SEGMENTS.length - dc - rc;
+  document.getElementById("dropCount").textContent = drc;
+  document.getElementById("cycleCount").textContent = cycles;
+  document.getElementById("pendingBadge").textContent = pending;
   document.getElementById("reviewBadge").textContent = rc;
   document.getElementById("doneBadge").textContent = dc;
+  document.getElementById("dropBadge").textContent = drc;
 
-  const pct = SEGMENTS.length > 0 ? Math.round(dc / SEGMENTS.length * 100) : 0;
+  const cycleBar = document.getElementById("cycleBar");
+  if (cycleBar) {
+    cycleBar.style.display = (pending === 0 && rc === 0 && dc > 0) ? "flex" : "none";
+  }
+
+  const pct = active > 0 ? Math.round(dc / active * 100) : 0;
   document.getElementById("progressFill").style.width = pct + "%";
-  document.getElementById("progressText").textContent = dc + " / " + SEGMENTS.length + " completed";
+  document.getElementById("progressText").textContent = dc + " / " + active + " completed";
   document.getElementById("progressPct").textContent = pct + "%";
 
   const filtered = getFilteredSegments();
   const listEl = document.getElementById("segmentList");
   listEl.innerHTML = filtered.map(seg => {
-    const isDone = state.done[seg.id], isReview = state.review[seg.id];
+    const isDone = state.done[seg.id], isReview = state.review[seg.id], isDrop = state.drop[seg.id];
     const isCurrent = seg.id === currentIndex;
     const attempts = state.attempts[seg.id] || 0;
-    let icon = isDone ? "&#9989;" : isReview ? "&#128260;" : "";
+    let icon = isDrop ? "&#128683;" : isDone ? "&#9989;" : isReview ? "&#128260;" : "";
     return '<div class="segment-item ' + (isCurrent ? "current " : "") + (isDone ? "done" : "") +
       '" data-id="' + seg.id + '" onclick="playSegment(' + seg.id + ')">' +
       '<span class="idx">#' + (seg.id + 1) + '</span>' +
@@ -387,6 +424,7 @@ document.addEventListener("keydown", (e) => {
     case "ArrowLeft": playPrev(); break;
     case "t": case "T": toggleText(); break;
     case "f": case "F": toggleFullscreen(); break;
+    case "d": case "D": markDrop(); break;
     case "b": case "B": toggleSubtitleBlur(); break;
     case "l": case "L": toggleLoop(); break;
     case "1": setSpeed(0.5); break;

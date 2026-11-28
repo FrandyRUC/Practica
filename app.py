@@ -11,7 +11,7 @@ from flask import Flask, abort, jsonify, redirect, render_template, request, sen
 from werkzeug.utils import secure_filename
 
 from config import Config
-from models import delete_movie, get_or_create_movie, get_progress, init_db, reset_progress, update_segment_status
+from models import cycle_reset, delete_movie, get_or_create_movie, get_progress, init_db, reset_progress, update_segment_status
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -203,7 +203,7 @@ def player(slug):
     }
     video_mimetype = mime_map.get(video.suffix.lower(), 'video/mp4') if video else 'video/mp4'
 
-    get_or_create_movie(slug, title=title, total_segments=len(segments))
+    movie = get_or_create_movie(slug, title=title, total_segments=len(segments))
 
     return render_template(
         "player.html",
@@ -213,6 +213,7 @@ def player(slug):
         total=len(segments),
         video_filename=video_filename,
         video_mimetype=video_mimetype,
+        cycles=movie.get("cycles", 0),
     )
 
 
@@ -334,7 +335,7 @@ def get_movie_progress(slug):
 def update_progress(slug, segment_id):
     data = request.get_json()
     status = data.get("status", "pending")
-    if status not in ("done", "review", "pending"):
+    if status not in ("done", "review", "pending", "drop"):
         abort(400, description="Invalid status")
     plays = data.get("plays", 0)
     movie = get_or_create_movie(slug)
@@ -347,6 +348,13 @@ def reset_movie_progress(slug):
     movie = get_or_create_movie(slug)
     reset_progress(movie["id"])
     return jsonify({"ok": True})
+
+
+@app.route("/api/movies/<slug>/cycle", methods=["POST"])
+def cycle_movie(slug):
+    movie = get_or_create_movie(slug)
+    cycles = cycle_reset(movie["id"])
+    return jsonify({"ok": True, "cycles": cycles})
 
 
 if __name__ == "__main__":
