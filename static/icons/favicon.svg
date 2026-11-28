@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Practica app icon</title>
+  <desc id="desc">A sky-blue P with a right-facing play triangle on a dark navy rounded square.</desc>
+  <rect width="1024" height="1024" rx="200" fill="#1B1D33"/>
+  <path fill="#4FC3F7" fill-rule="evenodd" d="M 296,198 H 543 C 670,198 752,282 752,405 C 752,528 670,612 543,612 H 426 V 802 Q 426,826 402,826 H 296 Q 272,826 272,802 V 222 Q 272,198 296,198 Z M 426,319 V 491 Q 426,512 445,501 L 597,415 Q 615,405 597,395 L 445,309 Q 426,298 426,319 Z"/>
+</svg>
