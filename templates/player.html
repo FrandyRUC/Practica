@@ -25,6 +25,10 @@
     <div>Cycle: <span id="cycleCount">{{ cycles }}</span></div>
   </div>
 
+  {% if chapters %}
+  <div class="chapter-bar" id="chapterBar"></div>
+  {% endif %}
+
   <div class="tabs">
     <button class="tab active" data-tab="pending">
       Pending <span class="badge" id="pendingBadge">0</span>
@@ -123,6 +127,7 @@
   const APP_CONFIG = {
     slug: {{ slug | tojson }},
     segments: {{ segments | tojson }},
+    chapters: {{ chapters | tojson }},
     apiBaseUrl: "/api/movies/{{ slug }}",
     cycles: {{ cycles }},
   };

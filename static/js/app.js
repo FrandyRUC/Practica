@@ -1,10 +1,12 @@
 const SEGMENTS = APP_CONFIG.segments;
+const CHAPTERS = APP_CONFIG.chapters || [];
 const API_BASE = APP_CONFIG.apiBaseUrl;
 
 let state = { done: {}, review: {}, drop: {}, attempts: {} };
 let cycles = APP_CONFIG.cycles || 0;
 let currentTab = "pending";
 let currentIndex = 0;
+let currentChapter = -1; // -1 = all
 let textVisible = true;
 let loopMode = true;
 
@@ -58,18 +60,25 @@ document.querySelectorAll(".tab").forEach(t => {
   });
 });
 
+function isInChapter(i) {
+  if (currentChapter < 0 || !CHAPTERS.length) return true;
+  const ch = CHAPTERS[currentChapter];
+  return i >= ch.start && i <= ch.end;
+}
+
 function findFirstUnfinished() {
   for (let i = 0; i < SEGMENTS.length; i++) {
-    if (!state.done[i] && !state.drop[i]) return i;
+    if (isInChapter(i) && !state.done[i] && !state.drop[i]) return i;
   }
+  if (currentChapter >= 0 && CHAPTERS.length) return CHAPTERS[currentChapter].start;
   return 0;
 }
 
 function getFilteredSegments() {
-  if (currentTab === "review") return SEGMENTS.filter((s, i) => state.review[i]);
-  if (currentTab === "done") return SEGMENTS.filter((s, i) => state.done[i]);
-  if (currentTab === "drop") return SEGMENTS.filter((s, i) => state.drop[i]);
-  return SEGMENTS.filter((s, i) => !state.done[i] && !state.review[i] && !state.drop[i]);
+  if (currentTab === "review") return SEGMENTS.filter((s, i) => isInChapter(i) && state.review[i]);
+  if (currentTab === "done") return SEGMENTS.filter((s, i) => isInChapter(i) && state.done[i]);
+  if (currentTab === "drop") return SEGMENTS.filter((s, i) => isInChapter(i) && state.drop[i]);
+  return SEGMENTS.filter((s, i) => isInChapter(i) && !state.done[i] && !state.review[i] && !state.drop[i]);
 }
 
 function fmtTime(sec) {
@@ -84,8 +93,9 @@ function playSegment(index) {
 
   state.attempts[index] = (state.attempts[index] || 0) + 1;
 
+  const chLabel = currentChapter >= 0 ? CHAPTERS[currentChapter].name + " · " : "";
   document.getElementById("segmentLabel").textContent =
-    "Segment " + (index + 1) + " / " + SEGMENTS.length;
+    chLabel + "Segment " + (index + 1) + " / " + SEGMENTS.length;
   document.getElementById("segmentTime").textContent =
     fmtTime(seg.start) + " - " + fmtTime(seg.end) + " (" + seg.duration + "s)";
   document.getElementById("segmentText").textContent = seg.text;
@@ -138,12 +148,14 @@ function markDone() {
   delete state.review[currentIndex];
   delete state.drop[currentIndex];
   saveSegmentStatus(currentIndex, "done");
+  renderChapterBar();
   playNext();
 }
 
 function markReview() {
   state.review[currentIndex] = true;
   saveSegmentStatus(currentIndex, "review");
+  renderChapterBar();
   playNext();
 }
 
@@ -152,6 +164,7 @@ function markDrop() {
   delete state.done[currentIndex];
   delete state.review[currentIndex];
   saveSegmentStatus(currentIndex, "drop");
+  renderChapterBar();
   playNext();
 }
 
@@ -369,11 +382,51 @@ function scrollToSegment(index) {
   if (el) el.scrollIntoView({ block: "nearest" });
 }
 
+function renderChapterBar() {
+  const bar = document.getElementById("chapterBar");
+  if (!bar || !CHAPTERS.length) return;
+  let html = '<button class="chapter-pill' + (currentChapter < 0 ? ' active' : '') +
+    '" onclick="selectChapter(-1)">All</button>';
+  CHAPTERS.forEach((ch, i) => {
+    const chStart = ch.start, chEnd = ch.end;
+    let chDone = 0, chTotal = 0;
+    for (let j = chStart; j <= chEnd; j++) {
+      if (!state.drop[j]) {
+        chTotal++;
+        if (state.done[j]) chDone++;
+      }
+    }
+    const pct = chTotal > 0 ? Math.round(chDone / chTotal * 100) : 0;
+    const done = pct === 100 ? ' done' : '';
+    html += '<button class="chapter-pill' + (currentChapter === i ? ' active' : '') + done +
+      '" onclick="selectChapter(' + i + ')" title="' + ch.summary + '">' +
+      ch.name + ' <span class="chapter-pct">' + pct + '%</span></button>';
+  });
+  bar.innerHTML = html;
+}
+
+function selectChapter(idx) {
+  currentChapter = idx;
+  renderChapterBar();
+  updateUI();
+  const filtered = getFilteredSegments();
+  if (filtered.length > 0) {
+    playSegment(filtered[0].id);
+  } else if (currentChapter >= 0) {
+    playSegment(CHAPTERS[currentChapter].start);
+  }
+}
+
 function updateUI() {
-  const dc = Object.keys(state.done).length;
-  const rc = Object.keys(state.review).length;
-  const drc = Object.keys(state.drop).length;
-  const active = SEGMENTS.length - drc;
+  let dc = 0, rc = 0, drc = 0, total = 0;
+  for (let i = 0; i < SEGMENTS.length; i++) {
+    if (!isInChapter(i)) continue;
+    total++;
+    if (state.done[i]) dc++;
+    if (state.review[i]) rc++;
+    if (state.drop[i]) { drc++; total--; }
+  }
+  const active = total;
   const pending = active - dc - rc;
 
   document.getElementById("totalCount").textContent = active;
@@ -448,6 +501,7 @@ document.querySelector("h1").addEventListener("dblclick", () => {
 
 async function init() {
   await loadState();
+  renderChapterBar();
   currentIndex = findFirstUnfinished();
   updateUI();
   playSegment(currentIndex);

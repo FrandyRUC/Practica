@@ -195,6 +195,9 @@ def player(slug):
     segments = json.loads(segments_file.read_text(encoding="utf-8"))
     title = slug.replace("_", " ").replace("-", " ")
 
+    chapters_file = movie_dir / "chapters.json"
+    chapters = json.loads(chapters_file.read_text(encoding="utf-8")) if chapters_file.exists() else []
+
     video = find_video(slug)
     video_filename = video.name if video else ""
     mime_map = {
@@ -210,6 +213,7 @@ def player(slug):
         slug=slug,
         title=title,
         segments=segments,
+        chapters=chapters,
         total=len(segments),
         video_filename=video_filename,
         video_mimetype=video_mimetype,

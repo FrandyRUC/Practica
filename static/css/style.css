@@ -104,6 +104,27 @@ h1 { text-align: center; font-size: 1.3em; margin-bottom: 8px; color: #e0e0e0; }
   margin-bottom: 12px; font-size: 0.95em; color: #4fc3f7;
 }
 
+.chapter-bar {
+  display: flex; gap: 6px; margin-bottom: 12px;
+  overflow-x: auto; padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.chapter-bar::-webkit-scrollbar { height: 4px; }
+.chapter-bar::-webkit-scrollbar-thumb { background: #445; border-radius: 2px; }
+.chapter-pill {
+  flex-shrink: 0;
+  padding: 6px 12px; border: 1px solid #334; background: #16213e;
+  color: #aaa; border-radius: 16px; cursor: pointer; font-size: 0.8em;
+  transition: all 0.2s; white-space: nowrap;
+}
+.chapter-pill:hover { border-color: #4fc3f7; color: #ccc; }
+.chapter-pill.active { background: #0f3460; border-color: #4fc3f7; color: #fff; }
+.chapter-pill.done { border-color: #66bb6a; }
+.chapter-pill.done.active { border-color: #66bb6a; background: #1a3a1a; }
+.chapter-pct { color: #666; font-size: 0.9em; margin-left: 4px; }
+.chapter-pill.active .chapter-pct { color: #4fc3f7; }
+.chapter-pill.done .chapter-pct { color: #66bb6a; }
+
 .tabs { display: flex; gap: 4px; margin-bottom: 15px; }
 .tab {
   flex: 1; padding: 10px; text-align: center; background: #16213e;
