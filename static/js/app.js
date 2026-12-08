@@ -6,7 +6,11 @@ let state = { done: {}, review: {}, drop: {}, attempts: {} };
 let cycles = APP_CONFIG.cycles || 0;
 let currentTab = "pending";
 let currentIndex = 0;
-let currentChapter = -1; // -1 = all
+const CHAPTER_KEY = "chapter:" + APP_CONFIG.slug;
+let currentChapter = (() => {   // -1 = all; remembered per movie
+  const v = parseInt(localStorage.getItem(CHAPTER_KEY), 10);
+  return Number.isInteger(v) && v >= 0 && v < CHAPTERS.length ? v : -1;
+})();
 let textVisible = true;
 let loopMode = true;
 
@@ -93,9 +97,8 @@ function playSegment(index) {
 
   state.attempts[index] = (state.attempts[index] || 0) + 1;
 
-  const chLabel = currentChapter >= 0 ? CHAPTERS[currentChapter].name + " · " : "";
   document.getElementById("segmentLabel").textContent =
-    chLabel + "Segment " + (index + 1) + " / " + SEGMENTS.length;
+    "Segment " + (index + 1) + " / " + SEGMENTS.length;
   document.getElementById("segmentTime").textContent =
     fmtTime(seg.start) + " - " + fmtTime(seg.end) + " (" + seg.duration + "s)";
   document.getElementById("segmentText").textContent = seg.text;
@@ -382,31 +385,67 @@ function scrollToSegment(index) {
   if (el) el.scrollIntoView({ block: "nearest" });
 }
 
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function rangeStats(start, end) {
+  let done = 0, total = 0;
+  for (let j = start; j <= end; j++) {
+    if (state.drop[j]) continue;
+    total++;
+    if (state.done[j]) done++;
+  }
+  return { total, pct: total > 0 ? Math.round(done / total * 100) : 0 };
+}
+
+function chapterRow(idx, name, summary, start, end, count) {
+  const { pct } = rangeStats(start, end);
+  const cls = "chapter-row" + (currentChapter === idx ? " active" : "") + (pct === 100 ? " done" : "");
+  return '<button class="' + cls + '" onclick="selectChapter(' + idx + ')">' +
+    '<div class="chapter-row-top">' +
+      '<span class="chapter-row-name">' + escapeHtml(name) + '</span>' +
+      '<span class="chapter-row-count">' + count + ' sentences</span>' +
+      '<span class="chapter-row-pct">' + pct + '%' + (pct === 100 ? ' &#10003;' : '') + '</span>' +
+    '</div>' +
+    '<div class="chapter-row-bar"><div style="width:' + pct + '%"></div></div>' +
+    (summary ? '<div class="chapter-row-summary">' + escapeHtml(summary) + '</div>' : '') +
+    '</button>';
+}
+
+// Keeps the header button and the chapter panel in sync with progress.
 function renderChapterBar() {
-  const bar = document.getElementById("chapterBar");
-  if (!bar || !CHAPTERS.length) return;
-  let html = '<button class="chapter-pill' + (currentChapter < 0 ? ' active' : '') +
-    '" onclick="selectChapter(-1)">All</button>';
-  CHAPTERS.forEach((ch, i) => {
-    const chStart = ch.start, chEnd = ch.end;
-    let chDone = 0, chTotal = 0;
-    for (let j = chStart; j <= chEnd; j++) {
-      if (!state.drop[j]) {
-        chTotal++;
-        if (state.done[j]) chDone++;
-      }
-    }
-    const pct = chTotal > 0 ? Math.round(chDone / chTotal * 100) : 0;
-    const done = pct === 100 ? ' done' : '';
-    html += '<button class="chapter-pill' + (currentChapter === i ? ' active' : '') + done +
-      '" onclick="selectChapter(' + i + ')" title="' + ch.summary + '">' +
-      ch.name + ' <span class="chapter-pct">' + pct + '%</span></button>';
+  if (!CHAPTERS.length) return;
+  const last = SEGMENTS.length - 1;
+  const ch = currentChapter >= 0 ? CHAPTERS[currentChapter] : null;
+  const { pct } = ch ? rangeStats(ch.start, ch.end) : rangeStats(0, last);
+  document.getElementById("chapterTriggerName").textContent = ch ? ch.name : "All chapters";
+  document.getElementById("chapterTriggerPct").textContent = pct + "%";
+
+  let html = chapterRow(-1, "All chapters", "", 0, last, SEGMENTS.length);
+  CHAPTERS.forEach((c, i) => {
+    html += chapterRow(i, c.name, c.summary, c.start, c.end, c.end - c.start + 1);
   });
-  bar.innerHTML = html;
+  document.getElementById("chapterList").innerHTML = html;
+}
+
+function openChapterPanel() {
+  if (!CHAPTERS.length) return;
+  renderChapterBar();
+  document.body.classList.add("chapter-panel-open");
+  const active = document.querySelector(".chapter-row.active");
+  if (active) active.scrollIntoView({ block: "nearest" });
+}
+
+function closeChapterPanel() {
+  document.body.classList.remove("chapter-panel-open");
 }
 
 function selectChapter(idx) {
   currentChapter = idx;
+  localStorage.setItem(CHAPTER_KEY, idx);
+  closeChapterPanel();
   renderChapterBar();
   updateUI();
   const filtered = getFilteredSegments();
@@ -429,8 +468,6 @@ function updateUI() {
   const active = total;
   const pending = active - dc - rc;
 
-  document.getElementById("totalCount").textContent = active;
-  document.getElementById("doneCount").textContent = dc;
   document.getElementById("reviewCount").textContent = rc;
   document.getElementById("dropCount").textContent = drc;
   document.getElementById("cycleCount").textContent = cycles;
@@ -468,7 +505,12 @@ function updateUI() {
 
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  if (document.body.classList.contains("chapter-panel-open")) {
+    if (e.key === "Escape" || e.key === "c" || e.key === "C") closeChapterPanel();
+    return;   // don't mark/skip sentences while the panel is open
+  }
   switch (e.key) {
+    case "c": case "C": openChapterPanel(); break;
     case " ": e.preventDefault(); togglePause(); break;
     case "p": case "P": replayFromStart(); break;
     case "Enter": e.preventDefault(); markDone(); break;

@@ -15,38 +15,25 @@
   <div class="player-header">
     <a href="/" class="back-link">&larr; Back</a>
     <h1>{{ title }}</h1>
-  </div>
-
-  <div class="stats-bar">
-    <div>Total: <span id="totalCount">0</span></div>
-    <div>Done: <span id="doneCount">0</span></div>
-    <div>Review: <span id="reviewCount">0</span></div>
-    <div>Drop: <span id="dropCount">0</span></div>
-    <div>Cycle: <span id="cycleCount">{{ cycles }}</span></div>
+    {% if chapters %}
+    <button class="chapter-trigger" id="chapterTrigger" onclick="openChapterPanel()" title="Choose chapter (C)">
+      <span class="chapter-trigger-name" id="chapterTriggerName">All chapters</span>
+      <span class="chapter-trigger-pct" id="chapterTriggerPct"></span>
+      <span class="chapter-trigger-caret">&#9662;</span>
+    </button>
+    {% endif %}
   </div>
 
   {% if chapters %}
-  <div class="chapter-bar" id="chapterBar"></div>
+  <div class="chapter-backdrop" id="chapterBackdrop" onclick="closeChapterPanel()"></div>
+  <div class="chapter-panel" id="chapterPanel" role="dialog" aria-label="Chapters">
+    <div class="chapter-panel-header">
+      <span>Chapters</span>
+      <button class="chapter-panel-close" onclick="closeChapterPanel()" aria-label="Close">&times;</button>
+    </div>
+    <div class="chapter-list" id="chapterList"></div>
+  </div>
   {% endif %}
-
-  <div class="tabs">
-    <button class="tab active" data-tab="pending">
-      Pending <span class="badge" id="pendingBadge">0</span>
-    </button>
-    <button class="tab" data-tab="review">
-      Review <span class="badge" id="reviewBadge">0</span>
-    </button>
-    <button class="tab" data-tab="done">
-      Completed <span class="badge" id="doneBadge">0</span>
-    </button>
-    <button class="tab" data-tab="drop">
-      Dropped <span class="badge" id="dropBadge">0</span>
-    </button>
-  </div>
-
-  <div id="cycleBar" class="cycle-bar" style="display:none">
-    All done! <button class="btn btn-primary btn-small" onclick="startNewCycle()">New Cycle</button>
-  </div>
 
   <div class="video-container">
     <video id="player" preload="auto">
@@ -101,8 +88,30 @@
     </div>
     <div class="progress-label">
       <span id="progressText">0 / {{ total }} completed</span>
-      <span id="progressPct">0%</span>
+      <span class="progress-stats">
+        Review <b id="reviewCount">0</b> &middot; Drop <b id="dropCount">0</b> &middot;
+        Cycle <b id="cycleCount">{{ cycles }}</b> &middot; <b id="progressPct">0%</b>
+      </span>
     </div>
+  </div>
+
+  <div id="cycleBar" class="cycle-bar" style="display:none">
+    All done! <button class="btn btn-primary btn-small" onclick="startNewCycle()">New Cycle</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="pending">
+      Pending <span class="badge" id="pendingBadge">0</span>
+    </button>
+    <button class="tab" data-tab="review">
+      Review <span class="badge" id="reviewBadge">0</span>
+    </button>
+    <button class="tab" data-tab="done">
+      Completed <span class="badge" id="doneBadge">0</span>
+    </button>
+    <button class="tab" data-tab="drop">
+      Dropped <span class="badge" id="dropBadge">0</span>
+    </button>
   </div>
 
   <div class="segment-list" id="segmentList"></div>
@@ -119,6 +128,7 @@
     <kbd>B</kbd> Blur sub &nbsp;
     <kbd>L</kbd> Loop &nbsp;
     <kbd>D</kbd> Drop &nbsp;
+    <kbd>C</kbd> Chapters &nbsp;
     <kbd>1-4</kbd> Speed
   </div>
 </div>
