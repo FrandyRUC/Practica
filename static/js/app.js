@@ -147,12 +147,14 @@ function replayFromStart() {
 }
 
 function markDone() {
+  const wasComplete = chapterComplete(currentChapter);
   state.done[currentIndex] = true;
   delete state.review[currentIndex];
   delete state.drop[currentIndex];
   saveSegmentStatus(currentIndex, "done");
   renderChapterBar();
-  playNext();
+  if (!wasComplete && chapterComplete(currentChapter)) advanceChapter();
+  else playNext();
 }
 
 function markReview() {
@@ -163,12 +165,55 @@ function markReview() {
 }
 
 function markDrop() {
+  const wasComplete = chapterComplete(currentChapter);
   state.drop[currentIndex] = true;
   delete state.done[currentIndex];
   delete state.review[currentIndex];
   saveSegmentStatus(currentIndex, "drop");
   renderChapterBar();
-  playNext();
+  if (!wasComplete && chapterComplete(currentChapter)) advanceChapter();
+  else playNext();
+}
+
+// A chapter is complete when every sentence that isn't dropped is done.
+function chapterComplete(idx) {
+  if (idx < 0 || idx >= CHAPTERS.length) return false;
+  const { total, pct } = rangeStats(CHAPTERS[idx].start, CHAPTERS[idx].end);
+  return total > 0 && pct === 100;
+}
+
+// Called the moment the current chapter reaches 100%: move on to the next
+// unfinished chapter in story order (wrapping around), or to "All" if none is left.
+function advanceChapter() {
+  const finished = CHAPTERS[currentChapter].name;
+  let next = -1;
+  for (let k = 1; k < CHAPTERS.length; k++) {
+    const i = (currentChapter + k) % CHAPTERS.length;
+    if (!chapterComplete(i)) { next = i; break; }
+  }
+  setTab("pending");
+  if (next >= 0) {
+    showToast("&#127881; " + escapeHtml(finished) + " complete! Next: " + escapeHtml(CHAPTERS[next].name));
+    selectChapter(next);
+  } else {
+    showToast("&#127881; " + escapeHtml(finished) + " complete! All chapters done.");
+    selectChapter(-1);
+  }
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.tab === tab));
+}
+
+let toastTimer = null;
+function showToast(html) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.innerHTML = html;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
 }
 
 function startNewCycle() {

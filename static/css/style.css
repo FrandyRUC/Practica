@@ -305,3 +305,14 @@ kbd {
 }
 .loop-indicator.on { background: #66bb6a; color: #fff; }
 .loop-indicator.off { background: transparent; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 32px; z-index: 120;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  max-width: calc(100vw - 32px);
+  background: #1a3a1a; border: 1px solid #66bb6a; color: #e8f5e9;
+  padding: 12px 20px; border-radius: 24px; font-size: 0.95em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
