@@ -182,21 +182,39 @@ function chapterComplete(idx) {
   return total > 0 && pct === 100;
 }
 
-// Called the moment the current chapter reaches 100%: move on to the next
-// unfinished chapter in story order (wrapping around), or to "All" if none is left.
+function pendingCount(idx) {
+  const ch = CHAPTERS[idx];
+  let n = 0;
+  for (let j = ch.start; j <= ch.end; j++) {
+    if (!state.done[j] && !state.review[j] && !state.drop[j]) n++;
+  }
+  return n;
+}
+
+// Called at the end of a chapter (or the moment it reaches 100%): move on to the
+// next chapter in story order that still has sentences to study, wrapping around.
+// Sentences skipped in this chapter stay pending and can be picked up later.
 function advanceChapter() {
-  const finished = CHAPTERS[currentChapter].name;
+  const cur = currentChapter;
+  const name = escapeHtml(CHAPTERS[cur].name);
+  const left = pendingCount(cur);
   let next = -1;
   for (let k = 1; k < CHAPTERS.length; k++) {
-    const i = (currentChapter + k) % CHAPTERS.length;
-    if (!chapterComplete(i)) { next = i; break; }
+    const i = (cur + k) % CHAPTERS.length;
+    if (pendingCount(i) > 0) { next = i; break; }
   }
   setTab("pending");
+  const head = chapterComplete(cur)
+    ? "&#127881; " + name + " complete!"
+    : "&#10003; End of " + name + (left ? " (" + left + " left for later)" : "") + ".";
   if (next >= 0) {
-    showToast("&#127881; " + escapeHtml(finished) + " complete! Next: " + escapeHtml(CHAPTERS[next].name));
+    showToast(head + " Next: " + escapeHtml(CHAPTERS[next].name));
     selectChapter(next);
+  } else if (left > 0) {
+    showToast(head + " Back to the sentences you skipped.");
+    selectChapter(cur);
   } else {
-    showToast("&#127881; " + escapeHtml(finished) + " complete! All chapters done.");
+    showToast(head + " All chapters done.");
     selectChapter(-1);
   }
 }
@@ -233,19 +251,24 @@ function startNewCycle() {
 }
 
 function playNext() {
-  const filtered = getFilteredSegments();
-  const ids = filtered.map(s => s.id);
+  const ids = getFilteredSegments().map(s => s.id);
+  // Keep moving forward: the next sentence after the current one, never back to a skipped one.
+  const after = ids.find(id => id > currentIndex);
+  if (after !== undefined) {
+    playSegment(after);
+    return;
+  }
+  // Reached the end of the chapter while studying: go straight on to the next chapter.
+  if (currentTab === "pending" && currentChapter >= 0) {
+    advanceChapter();
+    return;
+  }
   if (ids.length === 0) {
     player.pause();
     updateUI();
     return;
   }
-  const pos = ids.indexOf(currentIndex);
-  if (pos >= 0) {
-    playSegment(ids[(pos + 1) % ids.length]);
-  } else {
-    playSegment(ids[0]);
-  }
+  playSegment(ids[0]);
 }
 
 function playPrev() {
