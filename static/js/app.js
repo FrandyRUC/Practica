@@ -423,10 +423,19 @@ function renderChapterBar() {
   document.getElementById("chapterTriggerName").textContent = ch ? ch.name : "All chapters";
   document.getElementById("chapterTriggerPct").textContent = pct + "%";
 
+  // Unfinished chapters first in story order; 100% chapters sink to the bottom.
+  const row = i => chapterRow(i, CHAPTERS[i].name, CHAPTERS[i].summary,
+    CHAPTERS[i].start, CHAPTERS[i].end, CHAPTERS[i].end - CHAPTERS[i].start + 1);
+  const isComplete = i => rangeStats(CHAPTERS[i].start, CHAPTERS[i].end).pct === 100;
+  const idxs = CHAPTERS.map((_, i) => i);
+  const open = idxs.filter(i => !isComplete(i));
+  const finished = idxs.filter(isComplete);
+
   let html = chapterRow(-1, "All chapters", "", 0, last, SEGMENTS.length);
-  CHAPTERS.forEach((c, i) => {
-    html += chapterRow(i, c.name, c.summary, c.start, c.end, c.end - c.start + 1);
-  });
+  html += open.map(row).join("");
+  if (finished.length) {
+    html += '<div class="chapter-list-divider">Completed</div>' + finished.map(row).join("");
+  }
   document.getElementById("chapterList").innerHTML = html;
 }
 

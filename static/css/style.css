@@ -151,6 +151,10 @@ body.chapter-panel-open .chapter-panel { display: flex; }
 .chapter-row-bar div { height: 100%; background: #4fc3f7; border-radius: 2px; }
 .chapter-row.done .chapter-row-bar div { background: #66bb6a; }
 .chapter-row-summary { color: #888; font-size: 0.8em; }
+.chapter-list-divider {
+  color: #66bb6a; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 12px 12px 6px; border-top: 1px solid #1a1a2e; margin-top: 4px;
+}
 
 @media (max-width: 600px) {
   .player-header { flex-wrap: wrap; }
