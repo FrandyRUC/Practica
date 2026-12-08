@@ -316,3 +316,8 @@ kbd {
   transition: opacity 0.25s, transform 0.25s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.segment-empty {
+  display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+  padding: 24px 15px; color: #888; font-size: 0.9em; text-align: center;
+}

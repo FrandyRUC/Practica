@@ -471,7 +471,7 @@ function rangeStats(start, end) {
 function chapterRow(idx, name, summary, start, end, count) {
   const { pct } = rangeStats(start, end);
   const cls = "chapter-row" + (currentChapter === idx ? " active" : "") + (pct === 100 ? " done" : "");
-  return '<button class="' + cls + '" onclick="selectChapter(' + idx + ')">' +
+  return '<button class="' + cls + '" onclick="pickChapter(' + idx + ')">' +
     '<div class="chapter-row-top">' +
       '<span class="chapter-row-name">' + escapeHtml(name) + '</span>' +
       '<span class="chapter-row-count">' + count + ' sentences</span>' +
@@ -517,6 +517,12 @@ function openChapterPanel() {
 
 function closeChapterPanel() {
   document.body.classList.remove("chapter-panel-open");
+}
+
+// Choosing a chapter from the panel always starts studying it: back to Pending.
+function pickChapter(idx) {
+  setTab("pending");
+  selectChapter(idx);
 }
 
 function selectChapter(idx) {
@@ -578,6 +584,22 @@ function updateUI() {
       (attempts > 0 ? '<span style="color:#888;font-size:0.75em">' + attempts + 'x</span>' : '') +
       '<span class="status">' + icon + '</span></div>';
   }).join("");
+
+  if (!filtered.length) {
+    const label = { pending: "Pending", review: "Review", done: "Completed", drop: "Dropped" }[currentTab];
+    const where = currentChapter >= 0 ? " in " + escapeHtml(CHAPTERS[currentChapter].name) : "";
+    const btn = currentTab !== "pending" && pending > 0
+      ? ' <button class="btn btn-small btn-primary" onclick="showPendingTab()">Show ' + pending + ' pending</button>'
+      : "";
+    listEl.innerHTML = '<div class="segment-empty">No ' + label + ' sentences' + where + '.' + btn + '</div>';
+  }
+}
+
+function showPendingTab() {
+  setTab("pending");
+  updateUI();
+  const ids = getFilteredSegments().map(s => s.id);
+  if (ids.length) playSegment(ids[0]);
 }
 
 document.addEventListener("keydown", (e) => {
